@@ -37,6 +37,7 @@ export const DEFAULT_SHARD = SHARDS[0];
 export const shardPaths = shard => ({
     snapshots: `shards/${shard}/snapshots`,
     latest: `shards/${shard}/meta/latest`,
+    problems: `shards/${shard}/meta/problems`,
 });
 
 // Screeps keeps room history in 100-tick files, and the history viewer's `t`
@@ -1634,3 +1635,9 @@ export function powerStockPoint(row) {
 export function powerStockSeries(history) {
     return history.map(row => ({ row, point: powerStockPoint(row) }));
 }
+
+// Problem-log rows whose key first appeared inside the window — the section summary's headline.
+export const newProblemCount = (entries, nowMs, windowMs) => entries.filter(e => e.fMs >= nowMs - windowMs).length;
+
+// What to paste into a session to start a postmortem from a Problems row.
+export const postmortemLine = e => `/postmortem ${[e.cr, e.rm].filter(Boolean).join(" ") || e.mg || e.s} tick ${e.l}`;

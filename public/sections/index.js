@@ -12,6 +12,7 @@ import { renderEmpireCharts } from "./overview.js";
 import { renderPowerFleetTable, renderPowerOpsTable, renderPowerTiles } from "./power.js";
 import { renderRemoteEconomyTiles } from "./remote-economy.js";
 import { renderCorridorLog, renderRemoteLog, renderRemoteTable, renderRemoteTiles } from "./remote.js";
+import { renderProblems } from "./problems.js";
 import { renderRoomsTable } from "./rooms.js";
 
 // Each overview section is a <details> (see index.html). A collapsed one is
@@ -25,6 +26,7 @@ import { renderRoomsTable } from "./rooms.js";
 // trend charts after it, and the two activity logs — history, not state —
 // last. `history: true` keeps a section collapsed even on a wide screen.
 export const SECTIONS = [
+    { id: "problems",   render: renderProblems },
     { id: "defense",    render: () => { renderDefenseTiles(); renderDefenseTable(); } },
     { id: "army",       render: () => { renderArmyTiles(); renderArmyTable(); } },
     { id: "campaigns",  render: () => { renderCampaignTiles(); renderCampaignTable(); renderCampaignCharts(); } },

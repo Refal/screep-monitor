@@ -30,10 +30,12 @@
  *   SCREEPS_SEGMENT                — manifest/head segment, default 90 (history
  *                                    buckets are always SEGMENT+1..SEGMENT+buckets,
  *                                    not separately configured)
+ *   SCREEPS_PROBLEMS_SEGMENT       — the bot's problem log segment, default 6
  *
  * Firestore layout (per shard; see shardPaths in public/calc.js):
  *   shards/<shard>/snapshots/<autoId>  { ts, tick, gcl, gpl?, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba?, dv?, sv?, pc?, rl?, dpo?,
  *                         b5?, b30?, b120? }
+ *   shards/<shard>/meta/problems       { entries, since, payloadTick, anchorTick, anchorMs, updatedMs } — see mergeProblems
  *   shards/<shard>/meta/latest         same shape, plus `lod` (bucket-tracking state) and `ops?` (op log); also
  *                       used to dedup by tick and to trigger the once-a-day
  *                       retention sweep
@@ -58,7 +60,7 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 // used below in assignLodFlags) — an unrelated concept from this file's own
 // "bucket" segments (bucketSegmentIds et al.), which are the bot's fixed
 // tick-window history-ring segments.
-import { LOD_BUCKET_MS, bucketId, RETENTION_DAYS, DEFAULT_SHARD, SHARDS, shardPaths } from "../public/calc.js";
+import { LOD_BUCKET_MS, RAW_INTERVAL_MS, bucketId, RETENTION_DAYS, DEFAULT_SHARD, SHARDS, shardPaths } from "../public/calc.js";
 
 /** Parses SCREEPS_SEGMENT into a segment id, throwing loudly on anything
  * that isn't a non-negative integer — including an empty string, which
@@ -86,8 +88,10 @@ export function parseShards(env) {
 
 /** Runs `collect` for every shard in sequence; one shard throwing is logged
  * and does not skip the rest. Returns the exit code: 1 if any shard failed,
- * so the workflow's failure counter still sees a partial failure. */
-export async function runShards(shards, collect) {
+ * so the workflow's failure counter still sees a partial failure.
+ * `collectExtra` runs after each shard's `collect` in its own try/catch, even
+ * when `collect` threw or returned early, and never affects the exit code. */
+export async function runShards(shards, collect, collectExtra) {
     let failed = false;
     for (const shard of shards) {
         try {
@@ -96,11 +100,20 @@ export async function runShards(shards, collect) {
             failed = true;
             console.error(`[${shard}] collect failed:`, err);
         }
+        if (!collectExtra) continue;
+        try {
+            await collectExtra(shard);
+        } catch (err) {
+            console.warn(`::warning::[${shard}] extra collect step failed: ${err.message}`);
+        }
     }
     return failed ? 1 : 0;
 }
 
 const SEGMENT = parseSegment(process.env.SCREEPS_SEGMENT ?? "90");
+const PROBLEMS_SEGMENT = parseSegment(process.env.SCREEPS_PROBLEMS_SEGMENT ?? "6");
+const PROBLEMS_MAX_ENTRIES = 200;
+const PROBLEMS_FALLBACK_TICKS = 20; // the bot publishes every 20 ticks; with RAW_INTERVAL_MS it gives a default ms/tick
 const BUCKET_FETCH_DELAY_MS = 150; // spread sequential bucket fetches instead of bursting the Screeps API
 const MAX_BUCKETS = 9; // segment ids stop at 99, so 91-99 is the most the default SEGMENT=90 can own
 const PRUNE_BATCH = 450;
@@ -205,6 +218,102 @@ export function interpolateTimestamps(entries, { headTick, headMs, latestTick, l
         ...e,
         tsMs: msPerTick != null ? headMs - (headTick - e.t) * msPerTick : headMs,
     }));
+}
+
+/**
+ * Merges the bot's problem log (segment PROBLEMS_SEGMENT payload) into the stored
+ * entries, keyed by the bot's `id`. The bot counts `n` per heap epoch (`since`),
+ * so a total is `prevN + epochN`: a new `since` (global reset), or an `n` below
+ * the stored epoch count under the same `since` (the bot evicted the key and it
+ * came back), folds the stored epoch count into `prevN` first. Entries absent
+ * from the payload are kept until they age past RETENTION_DAYS. `anchor` is the
+ * tick-to-ms mapping interpolateTimestamps takes.
+ */
+export function mergeProblems(stored, payload, anchor) {
+    const byId = new Map((stored ?? []).map(entry => [entry.id, entry]));
+    const msOf = tick => interpolateTimestamps([{ t: tick }], anchor)[0].tsMs;
+
+    for (const incoming of payload.e) {
+        const prior = byId.get(incoming.id);
+        const restarted = prior !== undefined && (prior.since !== payload.since || incoming.n < prior.epochN);
+        const prevN = prior === undefined ? 0 : prior.prevN + (restarted ? prior.epochN : 0);
+        const unchanged = prior !== undefined && !restarted && prior.l === incoming.l && prior.epochN === incoming.n;
+        byId.set(incoming.id, {
+            ...incoming,
+            since: payload.since,
+            prevN,
+            epochN: incoming.n,
+            total: prevN + incoming.n,
+            fMs: prior?.fMs ?? msOf(incoming.f),
+            lMs: unchanged ? prior.lMs : msOf(incoming.l),
+        });
+    }
+
+    const cutoff = anchor.headMs - RETENTION_DAYS * 864e5;
+    return [...byId.values()]
+        .filter(entry => entry.lMs >= cutoff)
+        .sort((a, b) => b.lMs - a.lMs)
+        .slice(0, PROBLEMS_MAX_ENTRIES);
+}
+
+/** The tick-to-ms anchor for the problem log: the shard's current tick at poll time, with
+ * the previous poll's anchor for the rate (or the bot's publish cadence the first time).
+ * Not meta/latest: stats stop publishing at low bucket, which is when problems happen. */
+export function problemAnchor(currentTick, nowMs, storedDoc) {
+    const hasPrev = storedDoc?.anchorTick != null && storedDoc.anchorTick < currentTick;
+    return {
+        headTick: currentTick,
+        headMs: nowMs,
+        latestTick: hasPrev ? storedDoc.anchorTick : currentTick - PROBLEMS_FALLBACK_TICKS,
+        latestMs: hasPrev ? storedDoc.anchorMs : nowMs - RAW_INTERVAL_MS,
+    };
+}
+
+/** The shard's current game tick. */
+async function fetchGameTime(shard) {
+    const token = process.env.SCREEPS_TOKEN;
+    if (!token) throw new Error("SCREEPS_TOKEN is not set");
+    const res = await fetch(`https://screeps.com/api/game/time?shard=${shard}`, { headers: { "X-Token": token } });
+    if (!res.ok) throw new Error(`Screeps API ${res.status}: ${await res.text()}`);
+    const body = await res.json();
+    if (!body.ok || !Number.isFinite(body.time)) throw new Error(`Screeps API rejected game time: ${JSON.stringify(body)}`);
+    return body.time;
+}
+
+/** Merges the bot's problem log into `meta/problems`. Kept apart from collectShard, which
+ * returns early on an already-stored tick and throws on an empty stats segment — both
+ * happen at low bucket, exactly when problems matter. Failures warn and never fail the poll
+ * (a game-time failure propagates to runShards' collectExtra guard, which warns). */
+export async function collectProblems(db, shard) {
+    const log = msg => console.log(`[${shard}] ${msg}`);
+    let payload;
+    try {
+        payload = await fetchSegment(shard, PROBLEMS_SEGMENT);
+    } catch (err) {
+        console.warn(`::warning::[${shard}] problem log segment ${PROBLEMS_SEGMENT} failed: ${err.message}`);
+        return;
+    }
+    if (payload === undefined) return;
+    if (payload.v !== 1 || !Array.isArray(payload.e)) {
+        console.warn(`::warning::[${shard}] problem log segment ${PROBLEMS_SEGMENT} has an unknown shape, skipping it.`);
+        return;
+    }
+
+    const problemsRef = db.doc(shardPaths(shard).problems);
+    const storedDoc = (await problemsRef.get()).data();
+    if (storedDoc?.payloadTick === payload.t && storedDoc?.since === payload.since) return;
+
+    const anchor = problemAnchor(await fetchGameTime(shard), Date.now(), storedDoc);
+    const entries = mergeProblems(storedDoc?.entries, payload, anchor);
+    await problemsRef.set({
+        entries,
+        since: payload.since,
+        payloadTick: payload.t,
+        anchorTick: anchor.headTick,
+        anchorMs: anchor.headMs,
+        updatedMs: Date.now(),
+    });
+    log(`Merged ${payload.e.length} problem entr${payload.e.length === 1 ? "y" : "ies"} (${entries.length} stored).`);
 }
 
 /**
@@ -380,7 +489,7 @@ async function main() {
     const exitCode = await runShards(shards, async shard => {
         const rolled = await collectShard(db, shard);
         if (shard === DEFAULT_SHARD) rolledOver = rolled;
-    });
+    }, shard => collectProblems(db, shard));
     if (rolledOver) {
         try {
             await sweepLegacy(db);

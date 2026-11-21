@@ -730,3 +730,21 @@ export function synthDemo(rangeHours, maxPoints) {
     }
     return rows;
 }
+
+// Problem-log rows for ?demo=1: a fresh error with a creep, an older warning with only a room, and a stale one
+// that has recurred across a global reset (prevN > 0), so every cell variant renders.
+export function demoProblems(nowMs) {
+    const HOUR = 3600e3;
+    return {
+        entries: [
+            { id: "d1", k: "e", s: "Error running role \"remote_hauler\" for creep remote_hauler_E1N1_42", m: "[BotError] source is missing",
+              n: 12, prevN: 0, epochN: 12, total: 12, f: 76_000_100, l: 76_000_900, fMs: nowMs - 2 * HOUR, lMs: nowMs - 5 * 60e3,
+              rm: "W1N1", cr: "remote_hauler_E1N1_42", ro: "remote_hauler",
+              st: "at runHauler (main.js:1:1)\nat roleLoop (main.js:2:2)" },
+            { id: "d2", k: "w", s: "warnOnce", m: "pruneAbandonedRooms: skipped", n: 3, prevN: 0, epochN: 3, total: 3,
+              f: 75_900_000, l: 75_950_000, fMs: nowMs - 30 * HOUR, lMs: nowMs - 6 * HOUR, rm: "W1N1" },
+            { id: "d3", k: "e", s: "Error in Global Phase of SpawnManager", m: "TypeError: x is undefined", n: 2, prevN: 40, epochN: 2,
+              total: 42, f: 75_000_000, l: 75_100_000, fMs: nowMs - 9 * 24 * HOUR, lMs: nowMs - 8 * 24 * HOUR, mg: "SpawnManager" },
+        ],
+    };
+}

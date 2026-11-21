@@ -20,8 +20,9 @@ import {
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTrend, campaignVerdict, campaignPhaseInfo, campaignHoldText, campaignSafeModeText, campaignStarve, campaignSpend, campaignNow,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows,
+  newProblemCount, postmortemLine,
 } from "../public/calc.js";
-import { degradeLatest } from "../public/demo.js";
+import { degradeLatest, demoProblems } from "../public/demo.js";
 
 describe("pct", () => {
     test("returns the percentage of progress toward the total", () => {
@@ -1053,10 +1054,11 @@ describe("roomUrl / roomHistoryUrl", () => {
 
 describe("shardPaths", () => {
     for (const shard of SHARDS) {
-        test(`${shard} nests snapshots and latest under shards/${shard}`, () => {
+        test(`${shard} nests snapshots, latest and problems under shards/${shard}`, () => {
             assert.deepEqual(shardPaths(shard), {
                 snapshots: `shards/${shard}/snapshots`,
                 latest: `shards/${shard}/meta/latest`,
+                problems: `shards/${shard}/meta/problems`,
             });
         });
     }
@@ -2229,5 +2231,32 @@ describe("player campaigns (pc)", () => {
     test("the safe-mode-horizon explain names the charge count without mutating the table", () => {
         assert.match(campaignVerdict(row("W1N1", "starve", { vd: "safe-mode-horizon", sm: [7, 0] })).explain, /^7 charges:/);
         assert.doesNotMatch(campaignVerdict(row("W1N1", "starve", { vd: "safe-mode-horizon" })).explain, /charge/);
+    });
+});
+
+describe("problem log helpers", () => {
+    const NOW = Date.UTC(2026, 10, 21);
+    const DAY = 864e5;
+
+    test("newProblemCount counts keys first seen inside the window", () => {
+        const entries = [{ fMs: NOW - 1000 }, { fMs: NOW - DAY + 1 }, { fMs: NOW - DAY - 1 }];
+        assert.equal(newProblemCount(entries, NOW, DAY), 2);
+    });
+
+    for (const [label, entry, expected] of [
+        ["the creep and its room", { cr: "hauler_1", rm: "E1N1", mg: "M", s: "site", l: 7 }, "/postmortem hauler_1 E1N1 tick 7"],
+        ["the room without a creep", { rm: "E1N1", mg: "M", s: "site", l: 7 }, "/postmortem E1N1 tick 7"],
+        ["the manager without room or creep", { mg: "SpawnManager", s: "site", l: 7 }, "/postmortem SpawnManager tick 7"],
+        ["the site as the last resort", { s: "boot step", l: 7 }, "/postmortem boot step tick 7"],
+    ]) {
+        test(`postmortemLine names ${label}`, () => {
+            assert.equal(postmortemLine(entry), expected);
+        });
+    }
+
+    test("the demo rows carry what the section reads", () => {
+        for (const e of demoProblems(NOW).entries) {
+            assert.ok(e.id && e.k && e.s && e.m && Number.isFinite(e.total) && Number.isFinite(e.lMs) && Number.isFinite(e.l));
+        }
     });
 });

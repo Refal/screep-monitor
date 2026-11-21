@@ -16,6 +16,8 @@ export let selectedRoom = null;
 
 export let latest = null;
 
+export let problems = null;     // meta/problems doc: {entries, ...}, or null before the first load
+
 export let history = [];        // downsampled [{date, tick, gcl, gpl?, cpu, cr, rooms}]
 
 export let historyRaw = [];     // every fetched row for the current range, un-downsampled
@@ -33,6 +35,7 @@ export const charts = {};
 // name and always see the current value. The arrays are replaced, never
 // mutated in place, so every write to shared state is one of these setters.
 export const setLatest = value => { latest = value; };
+export const setProblems = value => { problems = value; };
 export const setHistory = value => { history = value; };
 export const setHistoryRaw = value => { historyRaw = value; };
 export const setHistoryGaps = value => { historyGaps = value; };

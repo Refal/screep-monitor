@@ -23,7 +23,7 @@ import { DEMO, params } from "./config.js";
 import { MAX_HISTORY_DOCS, MAX_POINTS } from "./constants.js";
 import { firebaseConfig } from "./firebase-config.js";
 import {
-    currentShard, history, historyKey, historyRaw, rangeHours, setHistory, setHistoryGaps, setHistoryRaw, setLatest,
+    currentShard, history, historyKey, historyRaw, rangeHours, setHistory, setHistoryGaps, setHistoryRaw, setLatest, setProblems,
 } from "./state.js";
 
 let db;
@@ -49,10 +49,17 @@ async function demoHistory() {
 }
 
 export async function loadLatest() {
-    if (DEMO) { setLatest((await demoHistory()).at(-1)); return; }
-    const snap = await getDoc(doc(db, shardPaths(currentShard).latest));
+    if (DEMO) {
+        setLatest((await demoHistory()).at(-1));
+        const { demoProblems } = await import("./demo.js");
+        setProblems(demoProblems(Date.now()));
+        return;
+    }
+    const paths = shardPaths(currentShard);
+    const [snap, problemsSnap] = await Promise.all([getDoc(doc(db, paths.latest)), getDoc(doc(db, paths.problems))]);
     if (!snap.exists()) throw new Error("No data yet — has the collector run?");
     setLatest(snap.data());
+    setProblems(problemsSnap.exists() ? problemsSnap.data() : { entries: [] });
 }
 
 const toRows = snap => snap.docs.map(d => { const v = d.data(); return { ...v, date: v.ts.toDate() }; });

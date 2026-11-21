@@ -2,9 +2,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-    unseenEntries, interpolateTimestamps, assignLodFlags, buildSnapshotDoc, buildLatestDoc, mergeBuckets, bucketSegmentIds, parseSegment, parseShards, runShards,
+    unseenEntries, interpolateTimestamps, assignLodFlags, buildSnapshotDoc, buildLatestDoc, mergeBuckets, bucketSegmentIds, parseSegment, parseShards, runShards, mergeProblems, problemAnchor, collectProblems,
 } from "../scripts/collect.mjs";
-import { LOD_BUCKET_MS, SHARDS } from "../public/calc.js";
+import { LOD_BUCKET_MS, RETENTION_DAYS, SHARDS, shardPaths } from "../public/calc.js";
 
 const room = { rcl: { l: 8, p: 1, pt: 2 }, e: 1, ec: 1, se: 1, te: 1, q: 0 };
 const entry = t => ({
@@ -367,5 +367,194 @@ describe("runShards", () => {
         }
         assert.deepEqual(seen, ["a", "b"]);
         assert.equal(errors.length, 1);
+    });
+});
+
+describe("runShards collectExtra", () => {
+    test("runs after every shard, even one whose collect threw, and a failing extra never changes the exit code", async () => {
+        const extraSeen = [];
+        const originalError = console.error;
+        const originalWarn = console.warn;
+        const warnings = [];
+        console.error = () => {};
+        console.warn = msg => warnings.push(msg);
+        try {
+            const code = await runShards(["a", "b"], async s => { if (s === "a") throw new Error("boom"); }, async s => {
+                extraSeen.push(s);
+                if (s === "b") throw new Error("extra boom");
+            });
+            assert.equal(code, 1);
+        } finally {
+            console.error = originalError;
+            console.warn = originalWarn;
+        }
+        assert.deepEqual(extraSeen, ["a", "b"]);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /::warning::\[b\]/);
+    });
+
+    test("a clean collect with a failing extra still exits 0", async () => {
+        const originalWarn = console.warn;
+        console.warn = () => {};
+        try {
+            assert.equal(await runShards(["a"], async () => {}, async () => { throw new Error("x"); }), 0);
+        } finally {
+            console.warn = originalWarn;
+        }
+    });
+});
+
+describe("mergeProblems", () => {
+    const HEAD_TICK = 10_000;
+    const HEAD_MS = Date.UTC(2026, 10, 21);
+    const MS_PER_TICK = 4_000;
+    const anchor = { headTick: HEAD_TICK, headMs: HEAD_MS, latestTick: HEAD_TICK - 100, latestMs: HEAD_MS - 100 * MS_PER_TICK };
+    const msAt = tick => HEAD_MS - (HEAD_TICK - tick) * MS_PER_TICK;
+    const incoming = (over = {}) => ({ id: "a1", k: "e", s: "site", m: "boom", n: 3, f: 9_000, l: 9_900, ...over });
+    const payload = (e, since = 5_000) => ({ v: 1, t: HEAD_TICK, since, x: 0, e });
+
+    test("a first sighting stores its epoch count as the total and wall-clock times from the anchor", () => {
+        const [row] = mergeProblems(undefined, payload([incoming()]), anchor);
+        assert.deepEqual(
+            { total: row.total, prevN: row.prevN, epochN: row.epochN, fMs: row.fMs, lMs: row.lMs },
+            { total: 3, prevN: 0, epochN: 3, fMs: msAt(9_000), lMs: msAt(9_900) },
+        );
+    });
+
+    test("the same epoch replaces the count instead of adding to it", () => {
+        const first = mergeProblems(undefined, payload([incoming()]), anchor);
+        const [row] = mergeProblems(first, payload([incoming({ n: 5, l: 9_950 })]), anchor);
+        assert.equal(row.total, 5);
+        assert.equal(row.fMs, msAt(9_000));
+    });
+
+    test("a new since carries the old epoch count into prevN", () => {
+        const first = mergeProblems(undefined, payload([incoming()], 5_000), anchor);
+        const [row] = mergeProblems(first, payload([incoming({ n: 2 })], 9_500), anchor);
+        assert.deepEqual({ prevN: row.prevN, epochN: row.epochN, total: row.total }, { prevN: 3, epochN: 2, total: 5 });
+    });
+
+    test("a lower n under the same since is treated as an eviction restart", () => {
+        const first = mergeProblems(undefined, payload([incoming({ n: 7 })]), anchor);
+        const [row] = mergeProblems(first, payload([incoming({ n: 1 })]), anchor);
+        assert.deepEqual({ prevN: row.prevN, total: row.total }, { prevN: 7, total: 8 });
+    });
+
+    test("an unchanged re-poll keeps lMs even if the anchor moved", () => {
+        const first = mergeProblems(undefined, payload([incoming()]), anchor);
+        const moved = { ...anchor, headMs: HEAD_MS + 60_000, latestMs: anchor.latestMs + 60_000 };
+        const [row] = mergeProblems(first, payload([incoming()]), moved);
+        assert.equal(row.lMs, first[0].lMs);
+    });
+
+    test("entries older than retention drop and entries missing from the payload are kept", () => {
+        const dayMs = 864e5;
+        const stale = { ...incoming({ id: "old" }), since: 1, prevN: 0, epochN: 1, total: 1, fMs: 0, lMs: HEAD_MS - (RETENTION_DAYS + 1) * dayMs };
+        const kept = { ...incoming({ id: "kept" }), since: 1, prevN: 0, epochN: 1, total: 1, fMs: 0, lMs: HEAD_MS - dayMs };
+        const rows = mergeProblems([stale, kept], payload([incoming()]), anchor);
+        assert.deepEqual(rows.map(r => r.id), ["a1", "kept"]);
+    });
+
+    test("the doc is capped at 200 entries, keeping the newest", () => {
+        const many = Array.from({ length: 230 }, (_, i) => incoming({ id: `id${i}`, l: 9_000 + i }));
+        const rows = mergeProblems(undefined, payload(many), anchor);
+        assert.equal(rows.length, 200);
+        assert.equal(rows[0].id, "id229");
+        assert.equal(rows.at(-1).id, "id30");
+    });
+});
+
+describe("problemAnchor", () => {
+    test("anchors on the current tick and poll time, with the previous poll's anchor for the rate", () => {
+        const anchor = problemAnchor(1_000, 5_000_000, { anchorTick: 900, anchorMs: 4_600_000 });
+        assert.deepEqual(anchor, { headTick: 1_000, headMs: 5_000_000, latestTick: 900, latestMs: 4_600_000 });
+    });
+
+    test("falls back to a synthetic previous point when there is none or it has not advanced", () => {
+        for (const stored of [undefined, { anchorTick: 1_000, anchorMs: 5_000_000 }]) {
+            const anchor = problemAnchor(1_000, 5_000_000, stored);
+            assert.ok(anchor.latestTick < anchor.headTick);
+            assert.ok(anchor.latestMs < anchor.headMs);
+        }
+    });
+});
+
+describe("collectProblems", () => {
+    const SHARD = "shard2";
+    const paths = shardPaths(SHARD);
+    const STATS_TICK = 20_000;
+    const problemEntry = { id: "a1", k: "w", s: "warnOnce", m: "thin", n: 2, f: STATS_TICK - 500, l: STATS_TICK - 100 };
+
+    function fakeDb(docs) {
+        const writes = [];
+        return {
+            writes,
+            doc: path => ({
+                get: async () => ({ data: () => docs.get(path) }),
+                set: async value => { writes.push([path, value]); docs.set(path, value); },
+            }),
+        };
+    }
+
+    async function withSegment(body, run) {
+        const originalFetch = globalThis.fetch;
+        const originalToken = process.env.SCREEPS_TOKEN;
+        process.env.SCREEPS_TOKEN = "test";
+        globalThis.fetch = async url => ({
+            ok: true,
+            json: async () => (url.includes("/game/time") ? { ok: true, time: STATS_TICK } : body),
+            text: async () => "",
+        });
+        try {
+            return await run();
+        } finally {
+            globalThis.fetch = originalFetch;
+            if (originalToken === undefined) delete process.env.SCREEPS_TOKEN; else process.env.SCREEPS_TOKEN = originalToken;
+        }
+    }
+
+    const segment = payload => ({ ok: true, data: JSON.stringify(payload) });
+
+    test("merges into meta/problems with no stats snapshot stored, timed from the current game tick", async () => {
+        const db = fakeDb(new Map());
+        const body = segment({ v: 1, t: STATS_TICK - 100, since: 7, x: 0, e: [problemEntry] });
+        const before = Date.now();
+
+        await withSegment(body, () => collectProblems(db, SHARD));
+
+        const [[path, written]] = db.writes;
+        assert.equal(path, paths.problems);
+        assert.equal(written.entries[0].total, problemEntry.n);
+        assert.equal(written.payloadTick, STATS_TICK - 100);
+        assert.equal(written.anchorTick, STATS_TICK);
+        assert.ok(written.entries[0].lMs < written.anchorMs && written.anchorMs >= before);
+    });
+
+    test("an unchanged segment is not rewritten", async () => {
+        const db = fakeDb(new Map());
+        const body = segment({ v: 1, t: STATS_TICK - 100, since: 7, x: 0, e: [problemEntry] });
+
+        await withSegment(body, async () => {
+            await collectProblems(db, SHARD);
+            await collectProblems(db, SHARD);
+        });
+
+        assert.equal(db.writes.length, 1);
+    });
+
+    test("an empty segment and a failing fetch write nothing and do not throw", async () => {
+        const db = fakeDb(new Map());
+        const originalWarn = console.warn;
+        const warnings = [];
+        console.warn = msg => warnings.push(msg);
+        try {
+            await withSegment({ ok: true, data: null }, () => collectProblems(db, SHARD));
+            await withSegment({ ok: false }, () => collectProblems(db, SHARD));
+        } finally {
+            console.warn = originalWarn;
+        }
+        assert.equal(db.writes.length, 0);
+        assert.equal(warnings.length, 1);
+        assert.match(warnings[0], /::warning::/);
     });
 });

@@ -32,6 +32,7 @@
 <link rel="modulepreload" href="sections/index.js">
 <link rel="modulepreload" href="sections/overview.js">
 <link rel="modulepreload" href="sections/power.js">
+<link rel="modulepreload" href="sections/problems.js">
 <link rel="modulepreload" href="sections/remote-economy.js">
 <link rel="modulepreload" href="sections/remote.js">
 <link rel="modulepreload" href="sections/room-view.js">
@@ -101,6 +102,16 @@
              the handful of things that can still go wrong. Never collapsed —
              this is the per-room summary the rest of the page details. -->
         <div class="glance" id="rooms-glance"></div>
+
+        <details class="section" data-section="problems" open>
+            <summary id="problems-summary">Problems</summary>
+        <div class="table-wrap">
+            <table id="problems-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        </details>
 
         <details class="section" data-section="defense" open>
             <summary>Defense · all rooms (latest snapshot)</summary>
