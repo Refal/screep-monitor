@@ -1800,7 +1800,7 @@ describe("armyOperations", () => {
         assert.equal(armyOperations(l).length, 1);
         assert.equal(armySummary(l).powerSquads, 0);
     });
-    test("only offense routes count as power — defense or manual squads sent to a bank room stay", () => {
+    test("untagged defense or manual squads sent to a bank room stay operations", () => {
         const l = {
             rooms: {},
             ar: [
@@ -1811,6 +1811,17 @@ describe("armyOperations", () => {
         };
         assert.deepEqual(armyOperations(l).map(o => o.kind).sort(), ["defense", "manual"]);
         assert.equal(armySummary(l).powerSquads, 1);
+    });
+    test("a defense route carrying harvest waves keeps only its untagged squad as an operation", () => {
+        const l = {
+            rooms: {},
+            ar: [{ home: "W1N1", target: "W9N9", sq: [sq({ id: 0, n: [0, 0, 1, 0] }), sq({ id: 1, pw: 1 }), sq({ id: 2, pw: 2 })] }],
+        };
+        const ops = armyOperations(l);
+        assert.deepEqual(ops.map(o => [o.kind, o.route.squads.map(q => q.id), o.route.alive]), [["defense", [0], 1]]);
+        const s = armySummary(l);
+        assert.equal(s.powerSquads, 2);
+        assert.equal(s.alive, 1);
     });
     test("a manual route never absorbs a siege verdict", () => {
         const l = {
@@ -1879,6 +1890,12 @@ describe("powerFleetRows", () => {
         // several harvest waves.
         assert.equal(rows[1].squad.dead, 1);
         assert.equal(rows[1].squad.alive, 1);
+    });
+    test("harvest waves appended to a defense route are fleet rows; its untagged squad is not", () => {
+        const rows = powerFleetRows({
+            ar: [{ home: "W1N1", target: "W9N9", sq: [sq({ id: 0 }), sq({ id: 1, pw: 1 }), sq({ id: 2, pw: 2 })] }],
+        });
+        assert.deepEqual(rows.map(r => [r.rm, r.id, r.wave]), [["W9N9", 1, 1], ["W9N9", 2, 2]]);
     });
     test("ph rows are hauler rows, live only with lv: 1", () => {
         const rows = powerFleetRows(latest({ ph: [{ rm: "W5N5", hl: [2, 0, 0], lv: 1 }, { rm: "W8N8", hl: [1, 800, 400] }] }))

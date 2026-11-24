@@ -90,7 +90,7 @@ everything that looks threatened (`dv` only covers remotes a home plans), so the
 never presents a missing verdict as one that is coming.
 
 A room the defense planner skipped before any verdict carries `nd` on its `rt` row
-(`stronghold`, `mineral-dormant` or `non-combat`); the Remote threats Response column shows it
+(`stronghold`, `mineral-dormant`, `mineral-storage-full` or `non-combat`); the Remote threats Response column shows it
 as "not defended · …" so "nothing sent" is visible next to the hostiles themselves.
 
 `pc` (player campaigns) is one row per multi-day attack on another player's room, not to be

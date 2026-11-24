@@ -1073,6 +1073,7 @@ export function economyDetailText(v) {
 // `rt[].nd`: why the defense planner sent nothing for that room's hostiles.
 export const DEFENSE_SKIP = {
     stronghold:        { word: "not defended · armed stronghold", tone: "serious", explain: "armed stronghold is siege territory — no defense squad is sent" },
+    "mineral-storage-full": { word: "not defended · mineral storage full", tone: "short", explain: "mineral-only remote whose home storage is full — crew stood down, nothing to protect" },
     "mineral-dormant": { word: "not defended · mineral dormant", tone: "short", explain: "mineral-only remote on regen cooldown — nothing of ours to protect" },
     "non-combat":      { word: "not defended · non-combat hostiles", tone: "na", explain: "hostiles present but none combat-relevant (transit or contained)" },
 };
@@ -1351,14 +1352,17 @@ export function campaignTargets(rows, latest) {
     return [...seen];
 }
 
-// Routes on the power pipeline belong to the Power section; everything else
-// the army does is an "operation". Harvest armies are always kind 'offense',
-// and their squads carry `pw`; a defense or manual squad sent to a bank
-// room is not power. A route whose squads predate the tags stays an operation,
-// so no active army is ever hidden from the army view.
-function isPowerRoute(latest, route) {
-    if (route.kind !== "offense") return false;
-    return route.squads.some(q => q.wave != null);
+// Squads on the power pipeline belong to the Power section; everything else
+// the army does is an "operation". Power is decided per squad, by its `pw`
+// wave tag, not by route kind: the harvest planner appends its waves to an
+// existing route, so a bank room's defense route can carry harvest squads.
+// A squad without `pw` (defense, manual, or one predating the tag) stays an
+// operation, so no active army is ever hidden from the army view.
+function nonPowerRoutes(latest) {
+    return (latest?.ar ?? [])
+        .map(r => ({ ...r, sq: (r.sq ?? []).filter(q => q.pw == null) }))
+        .filter(r => r.sq.length > 0)
+        .map(routeSummary);
 }
 
 export const TONE_RANK = { critical: 0, serious: 1, short: 2, na: 3, good: 4 };
@@ -1383,7 +1387,7 @@ export function operationRank(op) {
 // verdict with no route still gets a row —
 // "undefendable, nobody sent" is the row that matters most. Most urgent first.
 export function armyOperations(latest) {
-    const routes = armyRoutes(latest ?? {}).filter(r => !isPowerRoute(latest, r));
+    const routes = nonPowerRoutes(latest);
     const ops = [];
     const used = new Set();
     for (const v of latest?.dv ?? []) {
@@ -1412,12 +1416,11 @@ export function armyOperations(latest) {
         || cmpRoom(a.target, b.target) || cmpRoom(a.home ?? "", b.home ?? ""));
 }
 
-// Empire-wide counts for the Army tile row. Power routes are counted apart —
+// Empire-wide counts for the Army tile row. Power squads are counted apart —
 // they are shown in full in the Power section.
 export function armySummary(latest) {
-    const all = armyRoutes(latest ?? {});
-    const power = all.filter(r => isPowerRoute(latest, r));
-    const ops = all.filter(r => !power.includes(r));
+    const ops = nonPowerRoutes(latest);
+    const powerSquads = armyRoutes(latest ?? {}).reduce((a, r) => a + r.squads.filter(q => q.wave != null).length, 0);
     const dv = latest?.dv ?? [];
     const sv = latest?.sv ?? [];
     const committed = new Set(["core", "stronghold", "cleanup", "covered"]);
@@ -1430,7 +1433,7 @@ export function armySummary(latest) {
         lost: ops.reduce((a, r) => a + r.dead, 0),
         siegeCommitted: sv.filter(v => committed.has(v.k)).length,
         siegeHolding: sv.filter(v => !committed.has(v.k)).length,
-        powerSquads: power.reduce((a, r) => a + r.squads.length, 0),
+        powerSquads,
     };
 }
 
@@ -1583,7 +1586,6 @@ export function powerFleetRows(latest) {
     const ph = latest?.ph ?? [];
     const goneRooms = new Set(ph.filter(h => h.lv !== 1).map(h => h.rm));
     const squads = armyRoutes(latest ?? {})
-        .filter(r => r.kind === "offense")
         .flatMap(r => r.squads.filter(q => q.wave != null).map(q => ({
             kind: "squad", rm: r.target, home: r.home, live: !goneRooms.has(r.target),
             id: q.id, wave: q.wave,
