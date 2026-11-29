@@ -83,7 +83,8 @@ unaffected and still reaches the Defenders cell via `defenderSummary`.
 gave up (`uh`) and a retry countdown (`in`); `sv` is one row per home→target siege route —
 the committed objective (`core`/`stronghold`/`cleanup`), `covered`, or why it holds
 (`awaiting-deploy`, `above-bar` with the core level in `d`, `boost-missing` with the compound
-in `d`). The collector persists both omit-on-empty like `ar`, but they are **not** on any
+in `d`, `energy-low` with the energy level name in `d`). The collector persists both
+omit-on-empty like `ar`, but they are **not** on any
 degradation step: they are heap caches, so an absent field means "nothing to decide" or "the
 cache is refilling after a global reset", never "dropped to fit". Neither is written for
 everything that looks threatened (`dv` only covers remotes a home plans), so the dashboard

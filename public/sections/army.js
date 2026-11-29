@@ -56,7 +56,7 @@ function opSquadsCell(op) {
     return td;
 }
 
-const NEXT_LABEL = { "awaiting-deploy": "deploys in", "boost-missing": "recheck in", undefendable: "retry in" };
+const NEXT_LABEL = { "awaiting-deploy": "deploys in", "boost-missing": "recheck in", "energy-low": "recheck in", undefendable: "retry in" };
 
 function opNextCell(op) {
     if (op.retryIn == null) return naCell("—", "no countdown on this verdict");

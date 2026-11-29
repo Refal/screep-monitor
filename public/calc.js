@@ -1086,7 +1086,8 @@ export const SIEGE_VERDICT = {
     "awaiting-deploy": { word: "awaiting deploy", tone: "na", explain: "holding until the core activates" },
     "above-bar":       { word: "above auto-siege limit", tone: "short", explain: "holding: core level is above the auto-siege limit" },
     "boost-missing":   { word: "boost missing", tone: "serious", explain: "holding: a required boost compound is not in stock" },
-    "sector-hold":     { word: "sector hold", tone: "na", explain: "holding a sector stronghold siege until its timing is safe" },
+    "energy-low":      { word: "energy low", tone: "serious", explain: "holding: home storage energy is below the siege level" },
+    "sector-hold":     { word: "sector hold", tone: "na", explain: "holding a sector stronghold siege: the core decays too soon, just activated, or another player is on it" },
 };
 
 export function verdictInfo(table, code) {
@@ -1141,10 +1142,10 @@ export function remoteResponse(latest, entry) {
 }
 
 const SECTOR_HOLD_TEXT = {
-    "no-expiry": "collapse timer unknown",
-    "near-collapse": "about to collapse",
-    "rival-window": "just activated",
-    rival: "rival killers present",
+    "no-expiry": "core decay time unknown, waiting for vision",
+    "near-collapse": "core decays in under 10k ticks, not worth a siege",
+    "rival-window": "core activated under 1.5k ticks ago, waiting",
+    rival: "another player is attacking it",
 };
 
 // The hold detail `d` means different things per reason: "L3" (a core level)

@@ -1735,13 +1735,19 @@ describe("planner verdicts (dv / sv)", () => {
     test("siegeDetailText reads `d` per hold reason", () => {
         assert.equal(siegeDetailText({ k: "above-bar", d: "L4" }), "core L4");
         assert.equal(siegeDetailText({ k: "boost-missing", d: "XUH2O" }), "XUH2O");
+        assert.equal(siegeDetailText({ k: "energy-low", d: "MODERATE" }), "MODERATE");
+        assert.equal(verdictInfo(SIEGE_VERDICT, "energy-low").word, "energy low");
         assert.equal(siegeDetailText({ k: "core" }), null);
     });
     test("sector-hold has a readable label", () => {
         assert.equal(verdictInfo(SIEGE_VERDICT, "sector-hold").word, "sector hold");
     });
-    for (const [d, text] of [["no-expiry", "collapse timer unknown"], ["near-collapse", "about to collapse"],
-        ["rival-window", "just activated"], ["rival", "rival killers present"]]) {
+    for (const [d, text] of [
+        ["no-expiry", "core decay time unknown, waiting for vision"],
+        ["near-collapse", "core decays in under 10k ticks, not worth a siege"],
+        ["rival-window", "core activated under 1.5k ticks ago, waiting"],
+        ["rival", "another player is attacking it"],
+    ]) {
         test(`siegeDetailText reads sector-hold ${d} as words`, () => {
             assert.equal(siegeDetailText({ k: "sector-hold", d }), text);
         });
