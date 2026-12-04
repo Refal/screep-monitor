@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
     unseenEntries, interpolateTimestamps, assignLodFlags, buildSnapshotDoc, buildLatestDoc, mergeBuckets, bucketSegmentIds, parseSegment, parseShards, runShards, mergeProblems, problemAnchor, collectProblems,
+    pruneOldSnapshots, PRUNE_BATCH, PRUNE_MAX_BATCHES,
 } from "../scripts/collect.mjs";
 import { LOD_BUCKET_MS, RETENTION_DAYS, SHARDS, shardPaths } from "../public/calc.js";
 
@@ -556,5 +557,63 @@ describe("collectProblems", () => {
         assert.equal(db.writes.length, 0);
         assert.equal(warnings.length, 1);
         assert.match(warnings[0], /::warning::/);
+    });
+});
+
+/** Fake Firestore for pruneOldSnapshots: get() serves the next page size; deletes settle only on flush/close. */
+function pruneDb(pageSizes, { failDelete = false } = {}) {
+    const pages = [...pageSizes];
+    const deleted = [];
+    let closed = false;
+    let next = 0;
+    const query = {
+        where: () => query, select: () => query, limit: () => query,
+        get: async () => {
+            const size = pages.shift() ?? 0;
+            const docs = Array.from({ length: size }, () => ({ ref: `doc${next++}` }));
+            return { empty: size === 0, size, docs };
+        },
+    };
+    const db = {
+        collection: () => query,
+        batch: () => { throw new Error("pruneOldSnapshots must not use an atomic batch"); },
+        bulkWriter: () => {
+            let pending = [];
+            const send = () => {
+                for (const { ref, resolve, reject } of pending) {
+                    if (failDelete) reject(new Error("delete failed"));
+                    else { deleted.push(ref); resolve(); }
+                }
+                pending = [];
+            };
+            return {
+                delete: ref => new Promise((resolve, reject) => pending.push({ ref, resolve, reject })),
+                flush: async () => send(),
+                close: async () => { send(); closed = true; },
+            };
+        },
+    };
+    return { db, deleted, isClosed: () => closed };
+}
+
+describe("pruneOldSnapshots", () => {
+    for (const [label, pages, expected] of [
+        ["an empty collection prunes nothing", [0], 0],
+        ["a short first page ends the loop", [10, PRUNE_BATCH], 10],
+        ["full pages continue until a short page", [PRUNE_BATCH, PRUNE_BATCH, 7], 2 * PRUNE_BATCH + 7],
+        ["a backlog stops at PRUNE_MAX_BATCHES full pages", Array(PRUNE_MAX_BATCHES + 5).fill(PRUNE_BATCH), PRUNE_MAX_BATCHES * PRUNE_BATCH],
+    ]) {
+        test(`${label}: every served doc is deleted through the bulk writer`, { timeout: 2000 }, async () => {
+            const { db, deleted, isClosed } = pruneDb(pages);
+            assert.equal(await pruneOldSnapshots(db, "snapshots"), expected);
+            assert.equal(deleted.length, expected);
+            assert.equal(isClosed(), true);
+        });
+    }
+
+    test("a failed delete rejects and still closes the bulk writer", { timeout: 2000 }, async () => {
+        const { db, isClosed } = pruneDb([5], { failDelete: true });
+        await assert.rejects(pruneOldSnapshots(db, "snapshots"), /delete failed/);
+        assert.equal(isClosed(), true);
     });
 });

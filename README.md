@@ -516,17 +516,20 @@ gh workflow run collect                # first manual run
   counter sees it. The header toggle picks one shard at a time; the shard rides in the hash
   (`#/?shard=shard3`, default omitted). The old root `snapshots` and `meta/latest` are legacy: the
   collector sweeps root `snapshots` through the same pruner and deletes root `meta/latest` on each
-  shard2 day rollover, until they drain (~21 days); then remove the sweep, `--legacy` and the root
-  rules. `RAW_INTERVAL_MS` is calibrated to shard2's tick rate.
+  shard2 day rollover, at most 9,000 docs a day (`PRUNE_BATCH` × `PRUNE_MAX_BATCHES`), until they
+  drain; then remove the sweep, `--legacy` and the root rules. Until 2026-12-04 every sweep failed
+  with "Transaction too big" (450 deletes of fully auto-indexed docs in one `db.batch()`), so nothing
+  drained; the pruner now deletes through a `BulkWriter`, and the 67,652 root docs empty ~8 days
+  after that fix deploys. `RAW_INTERVAL_MS` is calibrated to shard2's tick rate.
 - Quotas (Spark free tier), per shard per day: ~1,050 snapshot writes + ~288 `meta/latest` updates
   ≈ 1,340 of 20k; ~1,050 prune deletes; ~1,400 collector reads. Docs/day follow the shard's tick
   rate (one publish per 20 ticks), not its room count.
 
-  | Resource | Spark limit | shard2 only | shard2 + shard3 | Transition (first 21 days) |
+  | Resource | Spark limit | shard2 only | shard2 + shard3 | Transition (while root drains) |
   |---|---|---|---|---|
   | Writes/day | 20,000 | ~1,340 | ~2,700 | same |
-  | Deletes/day | 20,000 | ~1,050 | ~2,100 | ~3,150 (legacy root sweep) |
-  | Reads/day, collector | 50,000 | ~1,400 | ~2,800 | ~3,850 |
+  | Deletes/day | 20,000 | ~1,050 | ~2,100 | ~11,100 (+9,000 legacy root sweep) |
+  | Reads/day, collector | 50,000 | ~1,400 | ~2,800 | ~11,800 |
   | Reads/day, dashboard | shared 50k | ~300-1,300 per open tab | unchanged per tab | same |
   | Storage @21 days | 1 GiB | ~190 MB (worst ~260) | <= ~520 MB | old root drains as nested fills |
   | Screeps `memory-segment` GET | 360/h per token | 84/h | 168/h | same |

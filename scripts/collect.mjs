@@ -42,7 +42,8 @@
  *
  * The pre-multi-shard root `snapshots` and `meta/latest` are legacy: they are
  * swept through the same pruner (and the root meta deleted) on the day rollover
- * of the default shard's nested latest, until the root collection drains.
+ * of the default shard's nested latest, at most PRUNE_BATCH × PRUNE_MAX_BATCHES
+ * docs a day, until the root collection drains.
  *
  * `ts` for history entries is interpolated, not insertion time: see
  * interpolateTimestamps() for why (otherwise a whole outage's worth of
@@ -116,8 +117,8 @@ const PROBLEMS_MAX_ENTRIES = 200;
 const PROBLEMS_FALLBACK_TICKS = 20; // the bot publishes every 20 ticks; with RAW_INTERVAL_MS it gives a default ms/tick
 const BUCKET_FETCH_DELAY_MS = 150; // spread sequential bucket fetches instead of bursting the Screeps API
 const MAX_BUCKETS = 9; // segment ids stop at 99, so 91-99 is the most the default SEGMENT=90 can own
-const PRUNE_BATCH = 450;
-const PRUNE_MAX_BATCHES = 20; // caps a single run's delete cost if a backlog ever builds up
+export const PRUNE_BATCH = 450;
+export const PRUNE_MAX_BATCHES = 20; // caps a single run's delete cost if a backlog ever builds up
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -399,18 +400,26 @@ export function buildSnapshotDoc(entry) {
 // Manual sweep on purpose, not a Firestore TTL policy — TTL needs billing and
 // a dedicated expireAt field (see README "Operations" for the full rationale);
 // these deletes fit easily inside the 20k/day free quota.
-async function pruneOldSnapshots(db, collectionPath) {
+// A db.batch() of 450 snapshot deletes fails with "Transaction too big": every map leaf is auto-indexed, and
+// one commit cannot remove that many index entries. BulkWriter deletes are non-atomic, so no commit limit applies.
+export async function pruneOldSnapshots(db, collectionPath) {
     const cutoff = Timestamp.fromMillis(Date.now() - RETENTION_DAYS * 864e5);
     let pruned = 0;
-    for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
-        // .select() with no fields returns doc names only — we only need refs
-        const old = await db.collection(collectionPath).where("ts", "<", cutoff).select().limit(PRUNE_BATCH).get();
-        if (old.empty) break;
-        const batch = db.batch();
-        old.docs.forEach(doc => batch.delete(doc.ref));
-        await batch.commit();
-        pruned += old.size;
-        if (old.size < PRUNE_BATCH) break; // fewer than a full batch means the query is exhausted
+    const writer = db.bulkWriter();
+    try {
+        for (let i = 0; i < PRUNE_MAX_BATCHES; i++) {
+            // .select() with no fields returns doc names only — we only need refs
+            const old = await db.collection(collectionPath).where("ts", "<", cutoff).select().limit(PRUNE_BATCH).get();
+            if (old.empty) break;
+            const deletes = old.docs.map(doc => writer.delete(doc.ref));
+            // BulkWriter holds a partial batch until flush(), so awaiting its deletes first never settles.
+            await writer.flush();
+            await Promise.all(deletes);
+            pruned += old.size;
+            if (old.size < PRUNE_BATCH) break; // fewer than a full batch means the query is exhausted
+        }
+    } finally {
+        await writer.close();
     }
     return pruned;
 }
