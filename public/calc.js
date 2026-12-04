@@ -1208,6 +1208,8 @@ const CAMPAIGN_HOLD = {
     "safe-mode": "target is in safe mode",
     "home-attacked": "a home room is under attack",
     "boosts-missing": "a required boost is out of stock",
+    "own-nuke": "waiting for our nuke to land",
+    "nuke-inbound": "a nuke is about to land on the target",
 };
 
 const CAMPAIGN_OUTCOME = {

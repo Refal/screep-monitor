@@ -2243,6 +2243,7 @@ describe("player campaigns (pc)", () => {
         { name: "probe wave out", c: row("W1N1", "probe", { vd: "go", vs: ["pair", "W5N5", 1, 900, 40000] }),
             text: "probe wave out", tone: "good" },
         { name: "hold", c: row("W1N1", "hold", { hr: "safe-mode" }), text: "on hold: target is in safe mode", tone: "serious" },
+        { name: "hold: nuke inbound", c: row("W1N1", "hold", { hr: "nuke-inbound" }), text: "on hold: a nuke is about to land on the target", tone: "serious" },
         { name: "terminal outcome", c: row("W1N1", "done", { oc: "cleared" }), text: "target cleared", tone: "na" },
     ];
     for (const { name, c, text, tone } of NOW_CASES) {
