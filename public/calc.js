@@ -1202,6 +1202,7 @@ export const CAMPAIGN_PICKET = {
     "no-tile":    { word: "no tile", tone: "na", explain: "no safe tile to hold a picket" },
     unhealable:   { word: "unhealable", tone: "na", explain: "the target's damage outruns what a picket can heal" },
     "too-slow":   { word: "too slow", tone: "na", explain: "a picket could not arrive in time" },
+    "safe-mode":  { word: "safe mode", tone: "na", explain: "target in safe mode: no picket until it ends" },
 };
 
 const CAMPAIGN_HOLD = {

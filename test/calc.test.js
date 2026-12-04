@@ -18,7 +18,7 @@ import {
     armyOperations, armySummary, verdictInfo, siegeDetailText,
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
-    campaigns, campaignTrend, campaignVerdict, campaignPhaseInfo, campaignHoldText, campaignSafeModeText, campaignStarve, campaignSpend, campaignNow,
+    campaigns, campaignTrend, campaignVerdict, campaignPhaseInfo, campaignHoldText, campaignSafeModeText, campaignStarve, campaignSpend, campaignPicketInfo, campaignNow,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
@@ -2219,6 +2219,10 @@ describe("player campaigns (pc)", () => {
         assert.match(campaignSafeModeText(row("W1N1", "hold", { sm: [1, 5000] })), /^active/);
         assert.match(campaignSafeModeText(row("W1N1", "hold", { sm: [0, 0] })), /^inactive/);
         assert.deepEqual(campaignStarve(row("W1N1", "starve", { st: [4, 3, 6, 2] })), { inScope: 4, covered: 3, kills: 6, lost: 2 });
+    });
+    test("picket in target safe mode reads as a known safe mode label", () => {
+        assert.deepEqual(campaignPicketInfo(row("W1N1", "hold", { pk: "safe-mode" })),
+            { word: "safe mode", tone: "na", explain: "target in safe mode: no picket until it ends" });
     });
     test("spend parses tracks with sorted boosts and is null when absent or empty", () => {
         assert.equal(campaignSpend(row("W1N1", "assess")), null);
