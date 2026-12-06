@@ -19,7 +19,7 @@ import {
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignSpend, campaignNow,
-    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows,
+    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
 import { degradeLatest, demoProblems } from "../public/demo.js";
@@ -2106,6 +2106,72 @@ describe("remote ledger", () => {
         const rows = [{ rooms: { W1N1: { thr: { h: 0 }, roles: {} } }, rl: [row("W1N1", "W2N1", 1, 1, 12000)] }];
         assert.equal(remoteLedgerRows(rows[0]).absent, null);
         assert.equal(remoteLedgerRows(degradeLatest(rows).at(-1)).absent, "unknown");
+    });
+});
+
+describe("remote ledger mineral spend", () => {
+    const row = (rm, w, extra = {}) => ({ h: "W1N1", rm, in: 0, out: 0, w, ...extra });
+    const snap = rl => ({ rooms: { W1N1: { thr: { h: 0 } } }, rl });
+
+    test("mineralOutRate divides the row's mo by its own window; a row without mo reads 0", () => {
+        const { rows } = remoteLedgerRows(snap([row("A", 3000, { mo: 6000 }), row("B", 3000)]));
+        assert.deepEqual(rows.map(r => [r.remote, r.mineralOut, r.mineralOutRate]).sort(), [["A", 6000, 2], ["B", 0, 0]]);
+    });
+
+    test("summary sums mineralOutRate over mature rows only", () => {
+        const s = remoteLedgerSummary(snap([
+            row("Mature1", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS * 2 }),
+            row("Mature2", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS }),
+            row("Young", LEDGER_MATURE_TICKS - 1, { mo: 1_000_000 }),
+        ]));
+        assert.equal(s.mineralOutRate, 3);
+    });
+
+    test("a mineral-only row has net 0, is never losing and does not move the energy rates", () => {
+        const s = remoteLedgerSummary(snap([row("MineralOnly", LEDGER_MATURE_TICKS, { mo: 50_000 })]));
+        assert.equal(s.rows[0].netRate, 0);
+        assert.deepEqual(s.losing, []);
+        assert.equal(s.netRate, 0);
+        assert.equal(s.outRate, 0);
+        assert.equal(s.counted, 1);
+    });
+});
+
+describe("raid ledger", () => {
+    const raid = (rm, out, w, c) => ({ rm, a: "Foe", out, w, ...(c ? { c } : {}) });
+    const snap = rd => ({ rooms: { W1N1: { thr: { h: 0 } } }, rd });
+
+    test("rate is out over the row's own window", () => {
+        const { rows } = raidLedgerRows(snap([raid("W2N1", 3000, 1500, "t")]));
+        assert.equal(rows[0].rate, 2);
+    });
+
+    test("w of 0 gives rate 0 instead of NaN", () => {
+        assert.equal(raidLedgerRows(snap([raid("W2N1", 3000, 0, "t")])).rows[0].rate, 0);
+    });
+
+    test("splits territory, protect and campaign-scope rooms by class", () => {
+        const s = raidSummary(snap([
+            raid("T1", 3000, 1500, "t"), raid("T2", 1500, 1500, "t"),
+            raid("P1", 6000, 1500, "p"), raid("C1", 750, 1500),
+        ]));
+        assert.equal(s.territoryRooms, 2);
+        assert.equal(s.territoryRate, 3);
+        assert.equal(s.protectRate, 4);
+        assert.equal(s.campaignRate, 0.5);
+        assert.deepEqual(s.rows.map(r => [r.room, r.kind]), [["P1", "protect"], ["T1", "territory"], ["T2", "territory"], ["C1", "campaign"]]);
+    });
+
+    test("absent rd reads none when threat detail survived and unknown when degraded", () => {
+        assert.equal(raidLedgerRows({ rooms: { W1N1: { thr: { h: 0 } } } }).absent, "none");
+        assert.equal(raidLedgerRows({ rooms: { W1N1: {} } }).absent, "unknown");
+        assert.equal(raidLedgerRows(snap([raid("W2N1", 1, 1, "t")])).absent, null);
+        assert.equal(raidSummary(null).absent, "unknown");
+    });
+
+    test("malformed rows are dropped instead of throwing", () => {
+        const { rows } = raidLedgerRows(snap([{ a: "Foe", out: 1, w: 1 }, raid("Ok", 1, 1, "t"), { rm: "Bad", a: "Foe", out: "x", w: 1 }]));
+        assert.deepEqual(rows.map(r => r.room), ["Ok"]);
     });
 });
 

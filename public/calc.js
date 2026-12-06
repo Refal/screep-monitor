@@ -1416,10 +1416,12 @@ export function remoteLedgerRows(latest, home) {
             const inRate = r.w > 0 ? r.in / r.w : 0;
             const outRate = r.w > 0 ? r.out / r.w : 0;
             const netRate = inRate - outRate;
+            const mineralOut = Number.isFinite(r.mo) ? r.mo : 0;
             const civil = civilCreepsRequested(latest, r.h, r.rm);
             return {
                 home: r.h, remote: r.rm, in: r.in, out: r.out, w: r.w,
                 inRate, outRate, netRate,
+                mineralOut, mineralOutRate: r.w > 0 ? mineralOut / r.w : 0,
                 civil, netPerCreep: civil > 0 ? netRate / civil : null,
                 suppressed: remoteSpawnsSuppressed(latest.rooms?.[r.h]?.thr),
                 mature: r.w >= LEDGER_MATURE_TICKS,
@@ -1448,7 +1450,43 @@ export function remoteLedgerSummary(latest) {
         counted: mature.length,
         measuring: rows.length - mature.length,
         inRate, outRate, netRate: inRate - outRate,
+        mineralOutRate: sum("mineralOutRate"),
         losing: mature.filter(r => r.netRate < 0),
+    };
+}
+
+// Denial raid spend (`rd`): spawn spend per raided room over the bot's denial
+// window, `w` ticks per row. `c` is 't' (territory room), 'p' (a registered
+// remote whose army spend is also in `rl.out`) or absent (a campaign-scope
+// room). `rd` rides the same degradation step as `rl`, so absence reads
+// through hasThreatDetail.
+const RAID_CLASSES = { t: "territory", p: "protect" };
+
+export function raidLedgerRows(latest) {
+    if (!latest?.rd) return { rows: [], absent: hasThreatDetail(latest ?? {}) ? "none" : "unknown" };
+    const rows = latest.rd
+        .filter(r => typeof r?.rm === "string" && typeof r.a === "string"
+            && Number.isFinite(r.out) && Number.isFinite(r.w))
+        .map(r => ({
+            room: r.rm, account: r.a, out: r.out, w: r.w,
+            kind: RAID_CLASSES[r.c] ?? "campaign",
+            rate: r.w > 0 ? r.out / r.w : 0,
+        }));
+    rows.sort((a, b) => b.rate - a.rate || cmpRoom(a.room, b.room));
+    return { rows, absent: null };
+}
+
+export function raidSummary(latest) {
+    const { rows, absent } = raidLedgerRows(latest);
+    const ofKind = kind => rows.filter(r => r.kind === kind);
+    const rate = kind => ofKind(kind).reduce((a, r) => a + r.rate, 0);
+    return {
+        absent,
+        rows,
+        territoryRooms: ofKind("territory").length,
+        territoryRate: rate("territory"),
+        protectRate: rate("protect"),
+        campaignRate: rate("campaign"),
     };
 }
 

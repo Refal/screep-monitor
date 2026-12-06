@@ -2,13 +2,24 @@
 import { fmtRate, fmtSignedRate } from "../ui/cells-economy.js";
 import { renderTileRow } from "../ui/tiles.js";
 
-export function renderRemoteEconomyTiles(s) {
+function raidTile(raids) {
+    if (raids.absent === "unknown") return { value: "—", delta: "unknown — economy detail dropped" };
+    const rooms = `${raids.territoryRooms} room${raids.territoryRooms === 1 ? "" : "s"}`;
+    return {
+        value: `${fmtRate.format(raids.territoryRate)} /tick`,
+        delta: `${rooms} · campaign scope ${fmtRate.format(raids.campaignRate)} /tick · protect ${fmtRate.format(raids.protectRate)} /tick (also in Spend)`,
+    };
+}
+
+export function renderRemoteEconomyTiles(s, raids) {
     if (s.absent === "unknown") {
         const dropped = { value: "—", delta: "unknown — economy detail dropped" };
         renderTileRow("remote-economy-tiles", [
             { label: "Net energy", ...dropped },
             { label: "Income", ...dropped },
             { label: "Spend", ...dropped },
+            { label: "Mineral spend", ...dropped },
+            { label: "Territory raids", ...dropped },
             { label: "Losing remotes", ...dropped },
         ]);
         return;
@@ -21,6 +32,8 @@ export function renderRemoteEconomyTiles(s) {
             { label: "Net energy", ...measuring },
             { label: "Income", ...measuring },
             { label: "Spend", ...measuring },
+            { label: "Mineral spend", ...measuring },
+            { label: "Territory raids", ...raidTile(raids) },
             { label: "Losing remotes", ...measuring },
         ]);
         return;
@@ -35,7 +48,9 @@ export function renderRemoteEconomyTiles(s) {
             tone: s.netRate < 0 ? "short" : undefined,
         },
         { label: "Income", value: `${fmtRate.format(s.inRate)} /tick`, delta: "delivered home by remote haulers" },
-        { label: "Spend", value: `${fmtRate.format(s.outRate)} /tick`, delta: "spawn cost of remote creeps" },
+        { label: "Spend", value: `${fmtRate.format(s.outRate)} /tick`, delta: "spawn cost of remote energy creeps" },
+        { label: "Mineral spend", value: `${fmtRate.format(s.mineralOutRate)} /tick`, delta: "spawn cost of remote mineral creeps" },
+        { label: "Territory raids", ...raidTile(raids) },
         {
             label: "Losing remotes", value: String(s.losing.length),
             delta: s.losing.length ? s.losing.map(r => r.remote).join(" ") : "none",

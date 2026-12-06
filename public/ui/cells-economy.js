@@ -58,6 +58,9 @@ function routeColumns(msPerTick) {
         { key: "out", label: "Out /t",
           hint: "energy per tick spent spawning this remote's miners, haulers, reservers, builders and defenders",
           sort: r => r.outRate, cell: r => textCell(fmtRate.format(r.outRate)) },
+        { key: "mineralOut", label: "Mineral /t",
+          hint: "energy per tick spent spawning this remote's mineral miners, haulers and guards; not part of Net, because its income is minerals",
+          sort: r => r.mineralOutRate, cell: r => textCell(fmtRate.format(r.mineralOutRate)) },
         { key: "net", label: "Net /t",
           hint: "in minus out. “measuring” = the route has not been booked for a full window yet, so a negative number is not a verdict",
           sort: r => (r.mature ? r.netRate : null), cell: economyNetCell },   // "measuring" is no verdict
@@ -76,6 +79,26 @@ export function renderRemoteEconomyTable({ rows, absent }) {
         : { text: "no remote income booked yet", why: "no remote hauler has delivered and no remote creep has spawned within the ledger window" };
     renderTable("remote-economy-table",
         [remoteColumn, homeColumn, ...routeColumns(observedMsPerTick(history))], rows, empty);
+}
+
+const raidColumns = [
+    { key: "room", label: "Raided room", primary: true, sort: r => r.room, cell: r => roomLinkCell(r.room) },
+    { key: "kind", label: "Kind",
+      hint: "territory = a free room whose rival reservation we raid; protect = one of our remotes (also counted in Spend); campaign = in scope of a siege campaign",
+      sort: r => r.kind, cell: r => textCell(r.kind) },
+    { key: "rate", label: "Spend /t",
+      hint: "energy per tick spent spawning raiders for this room over the window",
+      sort: r => r.rate, cell: r => textCell(fmtRate.format(r.rate)) },
+    { key: "window", label: "Window", tier: 3,
+      hint: "how much game time the spend covers; the bot keeps a short denial window",
+      sort: r => r.w, cell: r => ledgerWindowCell(r, observedMsPerTick(history)) },
+];
+
+export function renderRaidTable({ rows, absent }) {
+    const empty = absent === "unknown"
+        ? { text: "unknown", why: ECONOMY_DEGRADED_TITLE }
+        : { text: "no raiders spawned within the denial window", why: "no deny-squad creep has spawned recently" };
+    renderTable("raid-spend-table", raidColumns, rows, empty);
 }
 
 // The selected room's own routes (it as the home), at the bottom of the room

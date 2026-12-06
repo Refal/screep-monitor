@@ -281,6 +281,13 @@ describe("buildSnapshotDoc", () => {
         assert.deepEqual(buildSnapshotDoc({ ...entry(100), tsMs: 0, rl }).rl, rl);
     });
 
+    test("denial spend: rd omit-on-empty, pass through whole", () => {
+        assert.equal("rd" in buildSnapshotDoc({ ...entry(100), tsMs: 0 }), false);
+        assert.equal("rd" in buildSnapshotDoc({ ...entry(100), tsMs: 0, rd: [] }), false);
+        const rd = [{ rm: "W2N1", a: "Foe", out: 3000, w: 1500, c: "t" }];
+        assert.deepEqual(buildSnapshotDoc({ ...entry(100), tsMs: 0, rd }).rd, rd);
+    });
+
     test("op log: ops never lands on a snapshot doc, only on meta/latest", () => {
         const ops = [{ k: "power", h: "W1N1", rm: "W5N0", s: 100, e: 900, en: 52000, g: { power: 4000 }, c: { XUH2O: 900 } }];
         assert.equal("ops" in buildSnapshotDoc({ ...entry(100), tsMs: 0, ops }), false);

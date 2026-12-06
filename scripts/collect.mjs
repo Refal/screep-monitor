@@ -4,7 +4,7 @@
  * locally.
  *
  * Payload shape: segment SEGMENT holds a manifest+head snapshot
- * (t, gcl, gpl, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba, dv?, sv?, pc?, rl?, dpo?, buckets), where `buckets`
+ * (t, gcl, gpl, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba, dv?, sv?, pc?, rl?, rd?, dpo?, buckets), where `buckets`
  * is how many history bucket segments the bot keeps, at
  * SEGMENT+1 .. SEGMENT+buckets. Each bucket is a JSON array of the snapshots
  * published during one fixed window of game ticks (oldest first); the bot
@@ -33,7 +33,7 @@
  *   SCREEPS_PROBLEMS_SEGMENT       — the bot's problem log segment, default 6
  *
  * Firestore layout (per shard; see shardPaths in public/calc.js):
- *   shards/<shard>/snapshots/<autoId>  { ts, tick, gcl, gpl?, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba?, dv?, sv?, pc?, rl?, dpo?,
+ *   shards/<shard>/snapshots/<autoId>  { ts, tick, gcl, gpl?, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba?, dv?, sv?, pc?, rl?, rd?, dpo?,
  *                         b5?, b30?, b120? }
  *   shards/<shard>/meta/problems       { entries, since, payloadTick, anchorTick, anchorMs, updatedMs } — see mergeProblems
  *   shards/<shard>/meta/latest         same shape, plus `lod` (bucket-tracking state) and `ops?` (op log); also
@@ -389,6 +389,7 @@ export function buildSnapshotDoc(entry) {
         // Remote energy ledger: omit-on-empty like `rt`/`ar`, and it rides the
         // same first degradation step, so absence needs hasThreatDetail to read.
         ...(entry.rl?.length ? { rl: entry.rl } : {}),
+        ...(entry.rd?.length ? { rd: entry.rd } : {}),
         // Open deposit ops: kept even when empty — `[]` is "no op running", while a
         // missing field is a bot that predates `dpo`. Never degraded by the bot.
         ...(Array.isArray(entry.dpo) ? { dpo: entry.dpo } : {}),
