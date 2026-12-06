@@ -1,6 +1,6 @@
 // Player campaigns section (pc). Stronghold sieges are the Army section's.
 import {
-    campaignLanes, campaignNow, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
+    campaignController, campaignLanes, campaignNow, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
 } from "../calc.js";
 import { lineDataset, renderLine } from "../charts/core.js";
 import { $, cssVar, fmtInt } from "../dom.js";
@@ -116,6 +116,15 @@ function cleanupTargetsCell(c) {
     return c.cl == null ? naCell("—", NOT_PUBLISHED) : textCell(`${c.cl} priority structures`);
 }
 
+function controllerCell(c) {
+    const ct = campaignController(c);
+    if (!ct) return naCell("—", NOT_PUBLISHED);
+    const td = textCell(`L${ct.level} · ${ticksText(ct.downgradeTicks)} to downgrade · block ${ticksText(ct.blockedTicks)} · ${ct.open ? "open" : "walled"}`,
+        ct.open ? undefined : toneClass("short"));
+    td.title = "the target controller at the last vision: level, ticks until it downgrades, ticks of upgrade block left, and whether a tile beside it is reachable for the attacker";
+    return td;
+}
+
 function visionAgeCell(c) {
     return c.va == null ? naCell("—", NOT_PUBLISHED) : textCell(ticksText(c.va), c.va > 2000 ? toneClass("short") : undefined);
 }
@@ -129,6 +138,7 @@ const CAMPAIGN_COLUMNS = [
     { key: "weakest", label: "Weakest barrier", hint: `hits of the weakest barrier at the last vision — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
     { key: "keys", label: "Key structures", tier: 3, hint: "hostile spawns plus towers", sort: c => c.ke, cell: keyStructuresCell },
     { key: "cleanup", label: "Cleanup targets", tier: 3, hint: "hostile priority structures the cleanup dismantler takes", sort: c => c.cl, cell: cleanupTargetsCell },
+    { key: "controller", label: "Controller", hint: "level, ticks to downgrade, upgrade block left and whether an attacker can reach it", cell: controllerCell },
     { key: "safeMode", label: "Safe mode", hint: "charges left and ticks of active safe mode", cell: safeModeCell },
     { key: "repair", label: "Repair", tier: 3, hint: "measured defender repair rate", sort: c => c.rp, cell: repairCell },
     { key: "spend", label: "Spend", sort: c => { const s = campaignSpend(c); return s ? spendTotal(s) : null; }, hint: "what the campaign has cost us: body and boost energy of the waves, denial raiders, boost compounds; lifetime totals since siege() opened it", cell: spendCell },

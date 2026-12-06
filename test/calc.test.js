@@ -18,7 +18,7 @@ import {
     armyOperations, armySummary, verdictInfo, siegeDetailText,
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
-    campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignSpend, campaignNow,
+    campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignController, campaignSpend, campaignNow,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
@@ -2293,6 +2293,12 @@ describe("player campaigns (pc)", () => {
         assert.match(campaignSafeModeText(row("W1N1", { sm: [0, 0] })), /^inactive/);
         assert.deepEqual(campaignRing(row("W1N1", { rg: [24, 11, 1] })), { ramparts: 24, walls: 11, open: true });
         assert.deepEqual(campaignRing(row("W1N1", { rg: [24, 11, 0] })), { ramparts: 24, walls: 11, open: false });
+    });
+
+    test("controller reads level, downgrade, block and access from ct; null when absent", () => {
+        assert.equal(campaignController(row("W1N1")), null);
+        assert.deepEqual(campaignController(row("W1N1", { ct: [8, 150000, 640, 1] })), { level: 8, downgradeTicks: 150000, blockedTicks: 640, open: true });
+        assert.deepEqual(campaignController(row("W1N1", { ct: [3, 900, 0, 0] })), { level: 3, downgradeTicks: 900, blockedTicks: 0, open: false });
     });
 
     test("spend parses the waves track with sorted boosts and is null when absent or empty", () => {

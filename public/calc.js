@@ -1165,7 +1165,9 @@ export function siegeVerdictFor(latest, home, room) {
 // ---------------------------------------------------------------------------
 // Player campaigns (pc) — the bot's multi-day attacks on another player's
 // room. NOT the stronghold sieges above: `sv` / SIEGE_VERDICT never apply here.
-// Row: { tg, ow, oc?, va?, rg?, wb?, ke?, sm?, cl?, rp?, ln, sp? }. One lane per
+// Row: { tg, ow, oc?, va?, rg?, wb?, ke?, sm?, cl?, ct?, rp?, ln, sp? }. `ct` is the
+// target controller [level, ticks to downgrade, upgrade-block ticks left, open to an
+// attacker 1|0] at the last vision. One lane per
 // home that attacks the room: `ln` is [home, doctrine, ratio, pause][] with null
 // where a lane has none (a no-seat lane has no doctrine and no ratio; no pause
 // means the lane is fielding). A campaign ends only as `oc` unclaimed |
@@ -1252,6 +1254,13 @@ export function campaignRing(c) {
     if (!Array.isArray(c.rg)) return null;
     const [ramparts, walls, open] = c.rg;
     return { ramparts, walls, open: Boolean(open) };
+}
+
+// Controller from `ct` as { level, downgradeTicks, blockedTicks, open }; null when absent.
+export function campaignController(c) {
+    if (!Array.isArray(c.ct)) return null;
+    const [level, downgradeTicks, blockedTicks, open] = c.ct;
+    return { level, downgradeTicks, blockedTicks, open: Boolean(open) };
 }
 
 // Lifetime spend from `sp` as {waves, denial}; waves is {energy, boosts:

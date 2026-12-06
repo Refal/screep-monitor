@@ -469,7 +469,7 @@ function demoSv(i, n) {
 
 // Player campaigns. E33S31 has three lanes whose weakest barrier falls in steps,
 // one per vision (every 50 rows here), while its best lane ratio climbs; E19S53
-// is paused on a safe mode with a no-seat lane beside it; E36S29 is a fresh assess
+// is paused on a safe mode with a no-seat lane beside it; E31S35 and E27S41 are in cleanup with an open and a walled controller; E36S29 is a fresh assess
 // with no lanes yet; E28S33 ended. Never degraded, like dv / sv.
 function demoPc(i, n) {
     const vision = Math.floor(i / 50);
@@ -490,6 +490,14 @@ function demoPc(i, n) {
             ln: [["E24S48", "pair", 0.09, "safe-mode"], ["E21S41", "quad", 0.4, "boosts"]],
         },
         { tg: "E36S29", ow: "Drifter", va: 4000, ln: [] },
+        {
+            tg: "E31S35", ow: "Holdout", va: (i % 50) * 120, rg: [18, 6, 0], ke: 0, cl: 0, sm: [0, 0],
+            ct: [8, Math.max(0, 420000 - i * 6000), Math.max(0, 1000 - (i * 120) % 1000), 1], ln: [["E24S48", null, null, "cleanup"]],
+        },
+        {
+            tg: "E27S41", ow: "Walled", va: 3000, rg: [26, 9, 0], ke: 0, cl: 0, sm: [0, 0],
+            ct: [6, 84000, 0, 0], ln: [["E24S48", null, null, "cleanup"]],
+        },
     ];
     if (i >= Math.floor(n * 0.5)) {
         rows[0].sm = [1, Math.max(0, 15000 - (i - Math.floor(n * 0.5)) * 120)];
