@@ -1165,141 +1165,77 @@ export function siegeVerdictFor(latest, home, room) {
 // ---------------------------------------------------------------------------
 // Player campaigns (pc) — the bot's multi-day attacks on another player's
 // room. NOT the stronghold sieges above: `sv` / SIEGE_VERDICT never apply here.
-// Row: { tg, ow, ph, pa, hr?, oc?, vd?, vs?, va?, rg?, wb?, te?, ke?, sm?, st?,
-// lb?, pk? }; `ph` assess | starve | probe | press | hold | breach | cleanup, then
-// terminal done | abandoned. `wb` / `te` are known only at a vision (~every
-// 1000 ticks), so they are step values: they repeat between visions and change
-// once per vision. Like dv/sv, never degraded — absent means no campaign.
-// Every field past tg/ow/ph/pa is optional and unknown codes render muted.
+// Row: { tg, ow, oc?, va?, rg?, wb?, ke?, sm?, cl?, rp?, ln, sp? }. One lane per
+// home that attacks the room: `ln` is [home, doctrine, ratio, pause][] with null
+// where a lane has none (a no-seat lane has no doctrine and no ratio; no pause
+// means the lane is fielding). A campaign ends only as `oc` unclaimed |
+// owner-changed. `wb` is known only at a vision (~every 1000 ticks), so it is a
+// step value: it repeats between visions and changes once per vision. Like
+// dv/sv, never degraded — absent means no campaign. Unknown codes render muted.
 
-export const CAMPAIGN_PHASE = {
-    assess:    { word: "assess", tone: "na", explain: "sizing up the target; no force committed" },
-    starve:    { word: "starve", tone: "good", explain: "denying the target's remote income to wear down its ring and energy" },
-    probe:     { word: "probe", tone: "good", explain: "testing the ring with a small force" },
-    press:     { word: "press", tone: "short", explain: "pressing the attack on the ring" },
-    hold:      { word: "hold", tone: "serious", explain: "paused until the hold reason clears" },
-    breach:    { word: "breach", tone: "serious", explain: "breaking through the ring" },
-    cleanup:   { word: "cleanup", tone: "good", explain: "clearing what is left of the target" },
-    done:      { word: "done", tone: "good", explain: "finished" },
-    abandoned: { word: "abandoned", tone: "na", explain: "given up" },
+export const CAMPAIGN_PAUSE = {
+    "no-seat":       { word: "no seat", tone: "na", explain: "no squad of this home sizes against the ring's tower and defender fire" },
+    cleanup:         { word: "cleanup", tone: "good", explain: "no spawn or tower is left; the lanes stop and a dismantler clears the rest" },
+    "safe-mode":     { word: "safe mode", tone: "serious", explain: "target in safe mode: the lane commits again in time to arrive as it ends" },
+    nuke:            { word: "nuke", tone: "serious", explain: "a nuke is about to land on the target" },
+    "home-attacked": { word: "home attacked", tone: "serious", explain: "this lane's home room is under attack" },
+    energy:          { word: "energy", tone: "short", explain: "the home is low on storage energy, or cannot afford the squad's dearest body" },
+    "war-chest":     { word: "war chest", tone: "short", explain: "the home's boost stock is below the war-chest gate" },
+    boosts:          { word: "boosts", tone: "short", explain: "the labs lack a boost the squad needs" },
 };
 
-export const CAMPAIGN_VERDICT = {
-    go:                  { word: "go", tone: "good", explain: "a breach force can be fielded" },
-    "no-seat":           { word: "no seat", tone: "serious", explain: "no home can field the force" },
-    unhealable:          { word: "unhealable", tone: "serious", explain: "the target's damage outruns what the force can heal" },
-    "too-many-waves":    { word: "too many waves", tone: "serious", explain: "the breach would need more waves than the cap" },
-    "safe-mode-horizon": { word: "safe-mode horizon", tone: "short", explain: "the breach must fit one ~30k window between safe modes; it does not" },
-    "no-vision":         { word: "no vision", tone: "short", explain: "no recent sight of the target" },
-    unreachable:         { word: "unreachable", tone: "serious", explain: "no route to the target" },
-};
-
-export const CAMPAIGN_PICKET = {
-    fielded:      { word: "committed", tone: "good", explain: "picket squad committed: spawning, travelling or on station" },
-    pending:      { word: "pending", tone: "na", explain: "planned but not out yet: war chest, boosts or an energy gate" },
-    "no-targets": { word: "no targets", tone: "na", explain: "nothing outside the ring worth picketing" },
-    unreachable:  { word: "unreachable", tone: "na", explain: "no route for a picket" },
-    "no-tile":    { word: "no tile", tone: "na", explain: "no safe tile to hold a picket" },
-    unhealable:   { word: "unhealable", tone: "na", explain: "the target's damage outruns what a picket can heal" },
-    "too-slow":   { word: "too slow", tone: "na", explain: "a picket could not arrive in time" },
-    "safe-mode":  { word: "safe mode", tone: "na", explain: "target in safe mode: no picket until it ends" },
-};
-
-const CAMPAIGN_HOLD = {
-    "safe-mode": "target is in safe mode",
-    "home-attacked": "a home room is under attack",
-    "boosts-missing": "a required boost is out of stock",
-    "own-nuke": "waiting for our nuke to land",
-    "nuke-inbound": "a nuke is about to land on the target",
+export const CAMPAIGN_DOCTRINE = {
+    pair: "pair",
+    trio: "trio",
+    quad: "square squad",
 };
 
 const CAMPAIGN_OUTCOME = {
     unclaimed: "target room was unclaimed",
     "owner-changed": "target changed owner",
-    cleared: "target cleared",
-    "abandoned-flat": "abandoned: no progress",
-    "abandoned-starve": "abandoned: starve did not work",
-    "abandoned-losses": "abandoned: wave wiped before step-out",
 };
 
-const CAMPAIGN_PHASE_ORDER = Object.keys(CAMPAIGN_PHASE);
-const campaignTerminal = c => c.ph === "done" || c.ph === "abandoned";
-const campaignRank = c => {
-    const i = CAMPAIGN_PHASE_ORDER.indexOf(c.ph);
-    return i < 0 ? CAMPAIGN_PHASE_ORDER.length : i;
-};
+const campaignEnded = c => c.oc != null;
 
-export function campaignPhaseInfo(code) {
-    return verdictInfo(CAMPAIGN_PHASE, code);
+export function campaignPauseInfo(code) {
+    return verdictInfo(CAMPAIGN_PAUSE, code);
 }
 
-// Active campaigns first (phase order, then target), terminal ones last.
+// Active campaigns first (by target), ended ones last.
 export function campaigns(latest) {
-    return [...(latest?.pc ?? [])].sort((a, b) =>
-        campaignTerminal(a) - campaignTerminal(b) || campaignRank(a) - campaignRank(b) || cmpRoom(a.tg, b.tg));
+    return [...(latest?.pc ?? [])].sort((a, b) => campaignEnded(a) - campaignEnded(b) || cmpRoom(a.tg, b.tg));
 }
 
-export function campaignPicketInfo(c) {
-    return c.pk == null ? null : verdictInfo(CAMPAIGN_PICKET, c.pk);
+// Lanes as { home, doctrine, ratio, pause } with the pause's label; [] when `ln` is absent.
+export function campaignLanes(c) {
+    if (!Array.isArray(c.ln)) return [];
+    return c.ln.map(([home, doctrine, ratio, pause]) => ({
+        home,
+        doctrine: doctrine == null ? null : (CAMPAIGN_DOCTRINE[doctrine] ?? doctrine),
+        ratio: Number.isFinite(ratio) ? ratio : null,
+        pause: pause == null ? null : campaignPauseInfo(pause),
+    }));
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-function breachSkippedText(c) {
-    const word = verdictInfo(CAMPAIGN_VERDICT, c.vd).word;
-    return c.vd === "safe-mode-horizon" && Array.isArray(c.sm) ? `${word}, ${plural(c.sm[0], "charge")}` : word;
-}
-
-// One plain sentence of what the bot is doing to the campaign, with a tone.
-// A skip verdict with nothing covered and no picket out is "waiting"; otherwise
-// only levers that are actually running are listed.
+// One plain sentence of what the bot is doing to the campaign, with a tone: how
+// many lanes are fielding and why each paused one is not.
 export function campaignNow(c) {
-    const info = campaignPhaseInfo(c.ph);
-    if (campaignTerminal(c)) return { text: campaignOutcomeText(c) ?? info.explain, tone: "na" };
-    if (c.ph === "hold") return { text: `on hold: ${campaignHoldText(c) ?? "reason not published"}`, tone: "serious" };
-    const s = campaignStarve(c);
-    const picket = campaignPicketInfo(c);
-    const skipped = c.vd != null && c.vd !== "go";
-    if (skipped && !(s?.covered > 0) && c.pk !== "fielded") {
-        const parts = [`breach skipped (${breachSkippedText(c)})`];
-        if (s?.inScope === 0) parts.push("nothing to starve");
-        else if (s) parts.push(`starve 0/${s.inScope} covered`);
-        if (picket) parts.push(`picket ${picket.word}`);
-        return { text: `waiting — ${parts.join("; ")}`, tone: "na" };
-    }
-    const running = [];
-    if (s?.covered > 0) running.push(`starving ${s.covered}/${plural(s.inScope, "remote")}`);
-    else if (s?.inScope > 0) running.push(`starve 0/${s.inScope} covered`);
-    if (c.pk === "fielded") running.push("picket committed");
-    if (c.ph === "probe") running.push("probe wave out");
-    if (c.ph === "press") running.push("press wave out");
-    if (c.ph === "breach") running.push("breaching the ring");
-    if (c.ph === "cleanup") running.push("clearing what is left");
-    if (!running.length) return { text: info.explain, tone: info.tone };
-    return { text: running.join(" · "), tone: s?.covered > 0 && c.ph === "starve" ? "good" : info.tone };
-}
-
-export function campaignHoldText(c) {
-    if (c.hr == null) return null;
-    return CAMPAIGN_HOLD[c.hr] ?? c.hr;
+    if (campaignEnded(c)) return { text: campaignOutcomeText(c), tone: "na" };
+    const lanes = campaignLanes(c);
+    if (!lanes.length) return { text: "waiting for the first assess", tone: "na" };
+    const fielding = lanes.filter(l => l.pause == null).length;
+    const reasons = new Map();
+    for (const l of lanes) if (l.pause) reasons.set(l.pause.word, (reasons.get(l.pause.word) ?? 0) + 1);
+    const parts = [`${plural(fielding, "lane")} fielding`, ...[...reasons].map(([word, n]) => `${n} ${word}`)];
+    const seriousPause = lanes.some(l => l.pause?.tone === "serious");
+    return { text: parts.join(" · "), tone: fielding > 0 ? "good" : seriousPause ? "serious" : "short" };
 }
 
 export function campaignOutcomeText(c) {
     if (c.oc == null) return null;
     return CAMPAIGN_OUTCOME[c.oc] ?? c.oc;
-}
-
-// Verdict word plus its go-seat detail "pair from E1S1 · 2 waves"; null when
-// the bot published no verdict yet.
-export function campaignVerdict(c) {
-    if (c.vd == null) return null;
-    const info = { ...verdictInfo(CAMPAIGN_VERDICT, c.vd) };
-    if (c.vd === "safe-mode-horizon" && Array.isArray(c.sm)) {
-        info.explain = `${plural(c.sm[0], "charge")}: the breach must fit one ~30k window between safe modes; it does not`;
-    }
-    const vs = c.vd === "go" && Array.isArray(c.vs) ? c.vs : null;
-    const detail = vs ? `${vs[0]} from ${vs[1]} · ${vs[2]} wave${vs[2] === 1 ? "" : "s"} · breach ${compact(vs[3])} ticks` : null;
-    return { ...info, detail };
 }
 
 // Safe mode as text: null when the field is absent, "inactive" when no ticks
@@ -1311,16 +1247,16 @@ export function campaignSafeModeText(c) {
         : `inactive · ${charges} charge${charges === 1 ? "" : "s"}`;
 }
 
-// Starve line as {inScope, covered, kills, lost} from `st`; null when absent.
-export function campaignStarve(c) {
-    if (!Array.isArray(c.st)) return null;
-    const [inScope, covered, kills, lost] = c.st;
-    return { inScope, covered, kills, lost };
+// Ring counts from `rg` as { ramparts, walls, open }; null when absent.
+export function campaignRing(c) {
+    if (!Array.isArray(c.rg)) return null;
+    const [ramparts, walls, open] = c.rg;
+    return { ramparts, walls, open: Boolean(open) };
 }
 
-// Lifetime spend from `sp` as {picket, waves, denial}; picket and waves are
-// {energy, boosts: [[compound, units]] sorted} or null when that track booked
-// nothing, denial is energy or null. Null when `sp` is absent.
+// Lifetime spend from `sp` as {waves, denial}; waves is {energy, boosts:
+// [[compound, units]] sorted} or null when that track booked nothing, denial is
+// energy or null. Null when `sp` is absent.
 export function campaignSpend(c) {
     const sp = c.sp;
     if (!sp || typeof sp !== "object") return null;
@@ -1329,21 +1265,21 @@ export function campaignSpend(c) {
         boosts: Object.entries(t.c ?? {}).filter(([, u]) => Number.isFinite(u)).sort(([a], [b]) => a.localeCompare(b)),
     } : null;
     const denial = Number.isFinite(sp.dn) ? sp.dn : null;
-    const out = { picket: track(sp.pk), waves: track(sp.wv), denial };
-    return out.picket || out.waves || out.denial != null ? out : null;
+    const out = { waves: track(sp.wv), denial };
+    return out.waves || out.denial != null ? out : null;
 }
 
 // Series for one target across history rows, one value per row (aligned to the
-// chart's labels). A row without the target or the field is null, so a chart
-// with spanGaps off breaks there instead of bridging an absence.
+// chart's labels): the weakest barrier and the best lane ratio. A row without
+// the target or the field is null, so a chart with spanGaps off breaks there
+// instead of bridging an absence.
 export function campaignTrend(rows, target) {
-    const out = { wb: [], te: [], kills: [], lost: [] };
+    const out = { wb: [], ratio: [] };
     for (const r of rows) {
         const c = (r.pc ?? []).find(x => x.tg === target);
+        const ratios = c ? campaignLanes(c).map(l => l.ratio).filter(v => v != null) : [];
         out.wb.push(c?.wb?.[0] ?? null);
-        out.te.push(c?.te ?? null);
-        out.kills.push(c?.st?.[2] ?? null);
-        out.lost.push(c?.st?.[3] ?? null);
+        out.ratio.push(ratios.length ? Math.max(...ratios) : null);
     }
     return out;
 }

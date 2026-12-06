@@ -467,28 +467,36 @@ function demoSv(i, n) {
     return rows;
 }
 
-// Player campaigns. E33S31 is a starve whose weakest barrier and stored energy fall
-// in steps, one per vision (every 50 rows here), while kills pull ahead of
-// losses; E36S29 is a fresh assess with no vision yet; E28S33 finished. Never
-// degraded, like dv / sv.
+// Player campaigns. E33S31 has three lanes whose weakest barrier falls in steps,
+// one per vision (every 50 rows here), while its best lane ratio climbs; E19S53
+// is paused on a safe mode with a no-seat lane beside it; E36S29 is a fresh assess
+// with no lanes yet; E28S33 ended. Never degraded, like dv / sv.
 function demoPc(i, n) {
     const vision = Math.floor(i / 50);
     const rows = [
         {
-            tg: "E33S31", ow: "Marauder", ph: "starve", pa: 30000 + i * 120, vd: "safe-mode-horizon", va: (i % 50) * 120,
-            rg: [24, 11, 2, 0], wb: [21000000 - vision * 1700000, 22, 31], te: 410000 - vision * 38000, ke: 9, sm: [2, 0],
-            st: [4, 3, 6 + Math.floor(i / 12), 2 + Math.floor(i / 40)], lb: ["towerDrain", 2.4], pk: "fielded",
-            sp: { pk: { e: 5200 + vision * 300, c: { XUH2O: 90, XKHO2: 60 } }, wv: { e: 41000 + vision * 2000, c: { XGHO2: 240 } }, dn: 7800 + vision * 450 },
+            tg: "E33S31", ow: "Marauder", va: (i % 50) * 120,
+            rg: [24, 11, 0], wb: [21000000 - vision * 1700000, 22, 31], ke: 9, sm: [2, 0], cl: 14, rp: 120,
+            ln: [
+                ["E24S48", "pair", Math.round((0.18 + vision * 0.06) * 100) / 100, null],
+                ["E30S38", "trio", 0.31, null],
+                ["E21S49", null, null, "no-seat"],
+            ],
+            sp: { wv: { e: 41000 + vision * 2000, c: { XGHO2: 240 } }, dn: 7800 + vision * 450 },
         },
         {
-            tg: "E19S53", ow: "BigCatCat", ph: "starve", pa: 52000 + i * 120, vd: "safe-mode-horizon", va: (i % 50) * 120,
-            rg: [30, 8, 3, 0], wb: [15000000, 14, 3], te: 320000, ke: 6, sm: [7, 0], st: [0, 0, 0, 0], lb: ["blockade", 6.8], pk: "pending",
+            tg: "E19S53", ow: "BigCatCat", va: (i % 50) * 120,
+            rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0],
+            ln: [["E24S48", "pair", 0.09, "safe-mode"], ["E21S41", "quad", 0.4, "boosts"]],
         },
-        { tg: "E36S29", ow: "Drifter", ph: "assess", pa: i * 120, va: 4000 },
+        { tg: "E36S29", ow: "Drifter", va: 4000, ln: [] },
     ];
-    if (i >= Math.floor(n * 0.5)) rows[0].sm = [1, Math.max(0, 15000 - (i - Math.floor(n * 0.5)) * 120)];
+    if (i >= Math.floor(n * 0.5)) {
+        rows[0].sm = [1, Math.max(0, 15000 - (i - Math.floor(n * 0.5)) * 120)];
+        rows[0].ln[0][3] = "safe-mode";
+    }
     if (i >= Math.floor(n * 0.2)) {
-        rows.push({ tg: "E28S33", ow: "Squatter", ph: "done", oc: "cleared", pa: 90000, vd: "go", vs: ["quad", "E24S48", 2, 1800, 4000000] });
+        rows.push({ tg: "E28S33", ow: "Squatter", oc: "unclaimed", ln: [] });
     }
     return rows;
 }

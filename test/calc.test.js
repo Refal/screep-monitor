@@ -18,7 +18,7 @@ import {
     armyOperations, armySummary, verdictInfo, siegeDetailText,
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
-    campaigns, campaignTrend, campaignVerdict, campaignPhaseInfo, campaignHoldText, campaignSafeModeText, campaignStarve, campaignSpend, campaignPicketInfo, campaignNow,
+    campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignSpend, campaignNow,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
@@ -2173,93 +2173,92 @@ describe("opRows", () => {
 });
 
 describe("player campaigns (pc)", () => {
-    const row = (tg, ph, extra = {}) => ({ tg, ow: "Foe", ph, pa: 100, ...extra });
+    const row = (tg, extra = {}) => ({ tg, ow: "Foe", ln: [], ...extra });
 
-    test("active campaigns come first in phase order, terminal ones last", () => {
-        const latest = { pc: [row("W3N3", "done"), row("W2N2", "breach"), row("W9N9", "abandoned"), row("W1N1", "starve"), row("W0N1", "starve")] };
+    test("active campaigns come first by target, ended ones last", () => {
+        const latest = { pc: [row("W3N3", { oc: "unclaimed" }), row("W2N2"), row("W9N9", { oc: "owner-changed" }), row("W1N1"), row("W0N1")] };
         assert.deepEqual(campaigns(latest).map(c => c.tg), ["W0N1", "W1N1", "W2N2", "W3N3", "W9N9"]);
         assert.deepEqual(campaigns({}), []);
     });
 
-    test("trend carries one value per row from wb, te and the st tuple", () => {
-        const at = (hits, te, st) => ({ pc: [row("W1N1", "starve", { wb: [hits, 5, 6], te, st })] });
-        const rows = [at(900, 50, [1, 1, 0, 0]), at(900, 50, [1, 1, 1, 0]), at(900, 50, [1, 1, 1, 0]),
-            at(800, 40, [1, 1, 2, 1]), at(800, 40, [1, 1, 2, 1])];
+    test("trend carries the weakest barrier and the best lane ratio, one value per row", () => {
+        const at = (hits, ln) => ({ pc: [row("W1N1", { wb: [hits, 5, 6], ln })] });
+        const rows = [at(900, [["E1S1", "pair", 0.2, null]]), at(900, [["E1S1", "pair", 0.2, null], ["E2S2", "trio", 0.7, null]]),
+            at(800, [["E1S1", "pair", 0.3, null], ["E2S2", null, null, "no-seat"]]), at(800, [["E2S2", null, null, "no-seat"]])];
         const t = campaignTrend(rows, "W1N1");
-        assert.deepEqual(t.wb, [900, 900, 900, 800, 800]);
-        assert.deepEqual(t.te, [50, 50, 50, 40, 40]);
-        assert.deepEqual(t.kills, [0, 1, 1, 2, 2]);
-        assert.deepEqual(t.lost, [0, 0, 0, 1, 1]);
+        assert.deepEqual(t.wb, [900, 900, 800, 800]);
+        assert.deepEqual(t.ratio, [0.2, 0.7, 0.3, null]);
     });
 
     test("trend is null where the target or the field is absent", () => {
-        const rows = [{ pc: [row("W1N1", "assess")] }, {}, { pc: [row("W2N2", "assess", { wb: [5, 1, 2] })] },
-            { pc: [row("W1N1", "starve", { wb: [7, 1, 2] })] }, { pc: [row("W1N1", "starve", { wb: [7, 1, 2] })] }];
+        const rows = [{ pc: [row("W1N1")] }, {}, { pc: [row("W2N2", { wb: [5, 1, 2] })] },
+            { pc: [row("W1N1", { wb: [7, 1, 2] })] }, { pc: [row("W1N1", { wb: [7, 1, 2] })] }];
         assert.deepEqual(campaignTrend(rows, "W1N1").wb, [null, null, null, 7, 7]);
         assert.deepEqual(campaignTrend(rows, "W3N3").wb, [null, null, null, null, null]);
+        assert.deepEqual(campaignTrend(rows, "W3N3").ratio, [null, null, null, null, null]);
     });
 
-    test("unknown phase and verdict codes render as themselves, muted", () => {
-        assert.deepEqual(campaignPhaseInfo("regroup"), { word: "regroup", tone: "na", explain: 'unrecognized planner code "regroup"' });
-        const v = campaignVerdict(row("W1N1", "press", { vd: "mystery" }));
-        assert.equal(v.word, "mystery");
-        assert.equal(v.tone, "na");
-        assert.equal(campaignHoldText(row("W1N1", "hold", { hr: "new-reason" })), "new-reason");
+    test("every target in the loaded rows is listed, the active ones of the latest snapshot first", () => {
+        const rows = [{ pc: [row("W9N9")] }, { pc: [row("W5N5", { oc: "unclaimed" })] }];
+        assert.deepEqual(campaignTargets(rows, { pc: [row("W1N1")] }), ["W1N1", "W9N9", "W5N5"]);
     });
 
-    test("a go verdict carries its seat detail; missing optional fields give null", () => {
-        const go = campaignVerdict(row("W1N1", "probe", { vd: "go", vs: ["pair", "W5N5", 1, 900, 40000] }));
-        assert.equal(go.tone, "good");
-        assert.match(go.detail, /pair from W5N5 · 1 wave · breach/);
-        const bare = row("W1N1", "assess");
-        assert.equal(campaignVerdict(bare), null);
+    test("unknown pause and outcome codes render as themselves, muted", () => {
+        assert.deepEqual(campaignPauseInfo("regroup"), { word: "regroup", tone: "na", explain: 'unrecognized planner code "regroup"' });
+        assert.equal(campaignOutcomeText(row("W1N1", { oc: "new-outcome" })), "new-outcome");
+        assert.equal(campaignOutcomeText(row("W1N1")), null);
+        assert.deepEqual(campaignLanes(row("W1N1", { ln: [["E1S1", "hexa", 1, null]] })).map(l => l.doctrine), ["hexa"]);
+    });
+
+    test("lanes read home, doctrine, ratio and a labelled pause; null fields stay null", () => {
+        const lanes = campaignLanes(row("W1N1", { ln: [["E1S1", "pair", 0.46, "safe-mode"], ["E2S2", "quad", 1.2, null], ["E3S3", null, null, "no-seat"]] }));
+        assert.deepEqual(lanes.map(l => [l.home, l.doctrine, l.ratio, l.pause?.word ?? null]), [
+            ["E1S1", "pair", 0.46, "safe mode"], ["E2S2", "square squad", 1.2, null], ["E3S3", null, null, "no seat"],
+        ]);
+        assert.deepEqual(campaignLanes({ tg: "W1N1" }), []);
+    });
+
+    test("ring and safe mode: missing optional fields give null", () => {
+        const bare = row("W1N1");
         assert.equal(campaignSafeModeText(bare), null);
-        assert.equal(campaignStarve(bare), null);
-        assert.equal(campaignHoldText(bare), null);
-        assert.match(campaignSafeModeText(row("W1N1", "hold", { sm: [1, 5000] })), /^active/);
-        assert.match(campaignSafeModeText(row("W1N1", "hold", { sm: [0, 0] })), /^inactive/);
-        assert.deepEqual(campaignStarve(row("W1N1", "starve", { st: [4, 3, 6, 2] })), { inScope: 4, covered: 3, kills: 6, lost: 2 });
+        assert.equal(campaignRing(bare), null);
+        assert.equal(campaignOutcomeText(bare), null);
+        assert.match(campaignSafeModeText(row("W1N1", { sm: [1, 5000] })), /^active/);
+        assert.match(campaignSafeModeText(row("W1N1", { sm: [0, 0] })), /^inactive/);
+        assert.deepEqual(campaignRing(row("W1N1", { rg: [24, 11, 1] })), { ramparts: 24, walls: 11, open: true });
+        assert.deepEqual(campaignRing(row("W1N1", { rg: [24, 11, 0] })), { ramparts: 24, walls: 11, open: false });
     });
-    test("picket in target safe mode reads as a known safe mode label", () => {
-        assert.deepEqual(campaignPicketInfo(row("W1N1", "hold", { pk: "safe-mode" })),
-            { word: "safe mode", tone: "na", explain: "target in safe mode: no picket until it ends" });
-    });
-    test("spend parses tracks with sorted boosts and is null when absent or empty", () => {
-        assert.equal(campaignSpend(row("W1N1", "assess")), null);
-        assert.equal(campaignSpend(row("W1N1", "starve", { sp: {} })), null);
-        assert.deepEqual(campaignSpend(row("W1N1", "starve", { sp: { pk: { e: 100, c: { XUH2O: 30, KH: 5 } }, dn: 7 } })), {
-            picket: { energy: 100, boosts: [["KH", 5], ["XUH2O", 30]] }, waves: null, denial: 7,
+
+    test("spend parses the waves track with sorted boosts and is null when absent or empty", () => {
+        assert.equal(campaignSpend(row("W1N1")), null);
+        assert.equal(campaignSpend(row("W1N1", { sp: {} })), null);
+        assert.deepEqual(campaignSpend(row("W1N1", { sp: { wv: { e: 100, c: { XUH2O: 30, KH: 5 } }, dn: 7 } })), {
+            waves: { energy: 100, boosts: [["KH", 5], ["XUH2O", 30]] }, denial: 7,
         });
-        assert.deepEqual(campaignSpend(row("W1N1", "starve", { sp: { wv: { e: 9 } } })), {
-            picket: null, waves: { energy: 9, boosts: [] }, denial: null,
-        });
+        assert.deepEqual(campaignSpend(row("W1N1", { sp: { dn: 4 } })), { waves: null, denial: 4 });
     });
+
     const NOW_CASES = [
-        { name: "idle: skip verdict, nothing to starve, picket pending",
-            c: row("W1N1", "starve", { vd: "safe-mode-horizon", sm: [7, 0], st: [0, 0, 0, 0], pk: "pending" }),
-            text: "waiting — breach skipped (safe-mode horizon, 7 charges); nothing to starve; picket pending", tone: "na" },
-        { name: "skip verdict, remotes in scope but none covered",
-            c: row("W1N1", "starve", { vd: "safe-mode-horizon", sm: [7, 0], st: [3, 0, 0, 0], pk: "pending" }),
-            text: "waiting — breach skipped (safe-mode horizon, 7 charges); starve 0/3 covered; picket pending", tone: "na" },
-        { name: "starving with a fielded picket",
-            c: row("W1N1", "starve", { vd: "safe-mode-horizon", sm: [2, 0], st: [3, 2, 0, 0], pk: "fielded" }),
-            text: "starving 2/3 remotes · picket committed", tone: "good" },
-        { name: "probe wave out", c: row("W1N1", "probe", { vd: "go", vs: ["pair", "W5N5", 1, 900, 40000] }),
-            text: "probe wave out", tone: "good" },
-        { name: "hold", c: row("W1N1", "hold", { hr: "safe-mode" }), text: "on hold: target is in safe mode", tone: "serious" },
-        { name: "hold: nuke inbound", c: row("W1N1", "hold", { hr: "nuke-inbound" }), text: "on hold: a nuke is about to land on the target", tone: "serious" },
-        { name: "terminal outcome", c: row("W1N1", "done", { oc: "cleared" }), text: "target cleared", tone: "na" },
+        { name: "no lanes yet", c: row("W1N1"), text: "waiting for the first assess", tone: "na" },
+        { name: "every lane fielding", c: row("W1N1", { ln: [["E1S1", "pair", 0.3, null], ["E2S2", "trio", 1.1, null]] }),
+            text: "2 lanes fielding", tone: "good" },
+        { name: "one fielding, one paused, two without a seat",
+            c: row("W1N1", { ln: [["E1S1", "pair", 0.3, null], ["E2S2", "pair", 0.3, "safe-mode"], ["E3S3", null, null, "no-seat"], ["E4S4", null, null, "no-seat"]] }),
+            text: "1 lane fielding · 1 safe mode · 2 no seat", tone: "good" },
+        { name: "nothing fielding, one safe-mode pause", c: row("W1N1", { ln: [["E1S1", "pair", 0.3, "safe-mode"], ["E3S3", null, null, "no-seat"]] }),
+            text: "0 lanes fielding · 1 safe mode · 1 no seat", tone: "serious" },
+        { name: "nothing fielding, only a short pause", c: row("W1N1", { ln: [["E1S1", "pair", 0.3, "boosts"]] }),
+            text: "0 lanes fielding · 1 boosts", tone: "short" },
+        { name: "six lanes with no seat (the pair does not size yet)",
+            c: row("W1N1", { ln: Array.from({ length: 6 }, (_, i) => [`E${i}S1`, null, null, "no-seat"]) }),
+            text: "0 lanes fielding · 6 no seat", tone: "short" },
+        { name: "ended", c: row("W1N1", { oc: "unclaimed", ln: [["E1S1", "pair", 0.3, null]] }), text: "target room was unclaimed", tone: "na" },
     ];
     for (const { name, c, text, tone } of NOW_CASES) {
         test(`campaignNow: ${name}`, () => {
             assert.deepEqual(campaignNow(c), { text, tone });
         });
     }
-
-    test("the safe-mode-horizon explain names the charge count without mutating the table", () => {
-        assert.match(campaignVerdict(row("W1N1", "starve", { vd: "safe-mode-horizon", sm: [7, 0] })).explain, /^7 charges:/);
-        assert.doesNotMatch(campaignVerdict(row("W1N1", "starve", { vd: "safe-mode-horizon" })).explain, /charge/);
-    });
 });
 
 describe("problem log helpers", () => {

@@ -95,13 +95,18 @@ A room the defense planner skipped before any verdict carries `nd` on its `rt` r
 as "not defended · …" so "nothing sent" is visible next to the hostiles themselves.
 
 `pc` (player campaigns) is one row per multi-day attack on another player's room, not to be
-confused with the `sv` stronghold sieges: target `tg`/owner `ow`, phase `ph` (`assess`,
-`starve`, `probe`, `press`, `hold`, `breach`, `cleanup`, then terminal `done`/`abandoned`)
-and ticks in it `pa`, plus optional hold reason, outcome, breach verdict, ring counts, safe
-mode `[charges, ticks left]`, starve coverage `[in scope, covered, kills, lost]` and the best
-attrition option, and the picket `pk` (`fielded`, `pending`, or a skip reason; absent before assess). Weakest barrier `wb` (`[hits, seatX, seatY]`) and target energy `te` are step values that change only at a
-vision (about every 1000 ticks), so the charts draw steps, on separate axes since barrier hits run
-in millions; a row without the campaign breaks the line rather than bridging it. Same contract as `dv`/`sv`: omit-on-empty, never degraded,
+confused with the `sv` stronghold sieges: target `tg`/owner `ow`, plus the outcome `oc` once it
+ended (`unclaimed` or `owner-changed`; nothing else ends a campaign). Its lanes `ln` are one
+`[home, doctrine, ratio, pause]` entry per home that attacks the room: doctrine `pair`, `trio` or
+`quad` (null on a no-seat lane), the lane ratio (squad work over the barrier line plus repair; 1 or
+more means one squad cuts the line in its lifetime; null when no hold-in-place squad sizes) and the
+pause (`safe-mode`, `nuke`, `home-attacked`, `energy`, `war-chest`, `boosts`, `no-seat` or `cleanup`;
+null means the lane is fielding). Optional fields: ring counts `rg` (`[ramparts, walls, open]`),
+weakest barrier `wb` (`[hits, x, y]`), hostile spawns + towers `ke`, safe mode `sm`
+(`[charges, ticks left]`), cleanup targets `cl`, measured repair `rp` (hits/tick) and lifetime spend
+`sp` (`{wv, dn}`). `wb` is a step value that changes only at a vision (about every 1000 ticks), so
+the charts draw steps; the second chart is the best lane ratio. A row without the campaign breaks
+the line rather than bridging it. Same contract as `dv`/`sv`: omit-on-empty, never degraded,
 unknown codes render muted.
 
 `rl` (remote energy ledger) is one row per home→remote route: `in` is energy the route's haulers
@@ -231,9 +236,9 @@ ever urgent is "is anything on fire?".
   split by class. Levelling rooms get an RCL progress bar, ETA and storage, sorted soonest first;
   max-level rooms get zone / nuker / labs / storage / spawn, anything coloured first.
 - **Player campaigns** (`public/sections/campaigns.js`, `pc` in `public/calc.js`): tiles and a
-  table per campaign (phase, verdict, ring, safe mode, starve coverage, best attrition, vision
-  age) plus two step charts of the starve trend: target weakest barrier and stored energy, and
-  denial kills against losses. Falling lines mean the starve works.
+  table per campaign (what the bot is doing, one sub-row per lane with doctrine, ratio and pause,
+  ring, safe mode, repair, spend, vision age) plus two step charts: target weakest barrier and the
+  best lane ratio. A falling barrier or a rising ratio means the grind works.
 - **Sections** are native `<details data-section="…">` accordions. A collapsed one is
   `display: none`, and a Chart.js chart built inside a zero-sized container bakes a wrong
   `devicePixelRatio` it does not recover from, so `SECTIONS` in `public/sections/index.js` renders

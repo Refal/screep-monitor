@@ -384,7 +384,7 @@ export function buildSnapshotDoc(entry) {
         // still empty after a global reset", never "dropped to fit".
         ...(entry.dv?.length ? { dv: entry.dv } : {}),
         ...(entry.sv?.length ? { sv: entry.sv } : {}),
-        // Player campaigns: same never-degraded, omit-on-empty contract as `dv`/`sv`.
+        // Player campaigns (one row per campaign, its lanes in `ln`): same never-degraded, omit-on-empty contract as `dv`/`sv`.
         ...(entry.pc?.length ? { pc: entry.pc } : {}),
         // Remote energy ledger: omit-on-empty like `rt`/`ar`, and it rides the
         // same first degradation step, so absence needs hasThreatDetail to read.

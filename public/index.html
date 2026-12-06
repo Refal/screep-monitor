@@ -156,7 +156,7 @@
         </details>
 
         <details class="section" data-section="campaigns">
-            <summary>Player campaigns · starve trend and verdicts (latest snapshot)</summary>
+            <summary>Player campaigns · lanes and ratios (latest snapshot)</summary>
         <div class="tiles" id="campaign-tiles"></div>
         <div class="table-wrap cards">
             <table id="campaign-table">
@@ -166,12 +166,11 @@
         </div>
         <div class="charts" id="campaign-charts" hidden>
             <div class="card"><h3>Target weakest barrier</h3><div class="plot"><canvas id="c-campaign-ring"></canvas></div></div>
-            <div class="card"><h3>Target stored energy (storage + terminal)</h3><div class="plot"><canvas id="c-campaign-energy"></canvas></div></div>
-            <div class="card"><h3>Starve denial · creeps killed vs lost (solid: killed, dashed: lost)</h3><div class="plot"><canvas id="c-campaign-denial"></canvas></div></div>
+            <div class="card"><h3>Best lane ratio (1 or more: one squad cuts the line in its lifetime)</h3><div class="plot"><canvas id="c-campaign-ratio"></canvas></div></div>
         </div>
         <div class="viz-legend">
             <span>one row per player campaign the bot runs; finished ones are listed last</span>
-            <span>weakest barrier and target energy are known only at a vision (about every 1000 ticks), so the charts step; falling lines mean the starve works</span>
+            <span>weakest barrier is known only at a vision (about every 1000 ticks), so the charts step; a falling barrier or a rising ratio means the grind works</span>
             <span>a campaign is not a stronghold siege — those are in Army</span>
         </div>
         </details>
