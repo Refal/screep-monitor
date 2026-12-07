@@ -1706,6 +1706,33 @@ describe("remoteResponse", () => {
         assert.equal(remoteResponse({ rooms: {} }, entry()).absent, "unknown");
         assert.equal(remoteResponse(detail, entry({ home: undefined })).absent, "corridor");
     });
+    describe("a record shared with denial squads", () => {
+        const record = squads => [{ home: "W1N1", target: "W2N1", kind: "offense", sq: squads }];
+        const denial = sq({ id: 1, k: "denial", n: [0, 0, 2, 0], at: [0, 2, 0] });
+        const defense = sq({ id: 2, k: "defense", n: [0, 0, 1, 0], at: [0, 1, 0] });
+        test("a losing verdict counts only the defense squad as left from earlier", () => {
+            const l = { ...detail, ar: record([denial, defense]), dv: [{ rm: "W2N1", v: "undefendable", in: 63 }] };
+            const r = remoteResponse(l, entry());
+            assert.equal(r.text, "undefendable · retry in 63 · 1 left from earlier (deployed)");
+            assert.deepEqual(r.route.squads.map(q => q.id), [2]);
+        });
+        test("with no verdict the route status counts only the defense squad", () => {
+            const r = remoteResponse({ ...detail, ar: record([denial, defense]) }, entry());
+            assert.equal(r.text, "deployed · 1 in room");
+            assert.deepEqual(r.route.squads.map(q => q.id), [2]);
+        });
+        test("a denial-only record is no response", () => {
+            assert.equal(remoteResponse({ ...detail, ar: record([denial]) }, entry()).absent, "none");
+        });
+        test("a siege squad stays the response", () => {
+            const r = remoteResponse({ ...detail, ar: record([denial, sq({ id: 3, k: "siege", n: [0, 0, 1, 0], at: [0, 1, 0] })]) }, entry());
+            assert.deepEqual(r.route.squads.map(q => q.id), [3]);
+        });
+        test("a squad without k on an offense record stays the response", () => {
+            const r = remoteResponse({ ...detail, ar: record([sq({ id: 4, n: [0, 0, 1, 0], at: [0, 1, 0] })]) }, entry());
+            assert.deepEqual(r.route.squads.map(q => q.id), [4]);
+        });
+    });
     test("defenseVerdictFor finds the row by room", () => {
         assert.equal(defenseVerdictFor({ dv: [{ rm: "W2N1", v: "covered" }] }, "W2N1").v, "covered");
         assert.equal(defenseVerdictFor({}, "W2N1"), null);
@@ -1852,6 +1879,88 @@ describe("armyOperations", () => {
     });
     test("most urgent first: undefendable, then serious holds, then losses, then the rest", () => {
         assert.deepEqual(armyOperations(latest()).map(o => o.target), ["W5N1", "W7N1", "W4N1", "W2N1", "W3N1"]);
+    });
+    describe("per-squad kind", () => {
+        const shared = (over = {}) => ({
+            home: "W1N1", target: "W2N1", kind: "offense",
+            sq: [sq({ id: 1, k: "denial", n: [0, 0, 1, 1] }), sq({ id: 2, k: "defense" }), sq({ id: 3, k: "defense", n: [0, 0, 3, 0] })],
+            ...over,
+        });
+        const dvOnly = { dv: [{ rm: "W2N1", v: "covered" }] };
+        const byKind = (ops, kind) => ops.filter(o => o.kind === kind);
+        for (const [title, record] of [["offense record", shared()], ["record with no kind", shared({ kind: undefined })]]) {
+            test(`${title} with denial and defense squads splits into a defense and a denial operation`, () => {
+                const ops = armyOperations({ rooms: {}, ar: [record], ...dvOnly });
+                assert.equal(ops.length, 2);
+                const [def] = byKind(ops, "defense");
+                const [den] = byKind(ops, "denial");
+                assert.equal(def.verdict.word, "covered");
+                assert.equal(def.home, "W1N1");
+                assert.deepEqual(def.route.squads.map(q => q.id), [2, 3]);
+                assert.equal(def.route.alive, 5);
+                assert.equal(den.verdict, null);
+                assert.deepEqual(den.route.squads.map(q => q.id), [1]);
+            });
+        }
+        test("a denial-only record is one denial operation and no siege operation", () => {
+            const ops = armyOperations({ rooms: {}, ar: [shared({ sq: [sq({ id: 1, k: "denial" })] })] });
+            assert.deepEqual(ops.map(o => o.kind), ["denial"]);
+        });
+        test("a dv for a target holding only denial squads has no home or route, beside a standalone denial row", () => {
+            const ops = armyOperations({ rooms: {}, ar: [shared({ sq: [sq({ id: 1, k: "denial" })] })], ...dvOnly });
+            const def = byKind(ops, "defense")[0];
+            assert.equal(def.route, null);
+            assert.equal(def.home, null);
+            assert.equal(byKind(ops, "denial")[0].route.home, "W1N1");
+        });
+        test("an sv for a home and target holding only def squads gets a siege row with no route", () => {
+            const l = { rooms: {}, ar: [shared({ sq: [sq({ id: 2, k: "defense" })] })], sv: [{ h: "W1N1", rm: "W2N1", k: "core" }] };
+            const ops = armyOperations(l);
+            assert.equal(byKind(ops, "siege")[0].route, null);
+            assert.deepEqual(byKind(ops, "defense")[0].route.squads.map(q => q.id), [2]);
+        });
+        test("a stronghold cleanup record joins sv to its siege squads and dv to its defense squad", () => {
+            const l = {
+                rooms: {},
+                ar: [shared({ sq: [sq({ id: 1, k: "siegeCleanup" }), sq({ id: 2, k: "siege" }), sq({ id: 3, k: "defense" })] })],
+                dv: [{ rm: "W2N1", v: "covered" }],
+                sv: [{ h: "W1N1", rm: "W2N1", k: "stronghold" }],
+            };
+            const ops = armyOperations(l);
+            assert.equal(ops.length, 2);
+            const siege = byKind(ops, "siege")[0];
+            assert.equal(siege.verdict.word, verdictInfo(SIEGE_VERDICT, "stronghold").word);
+            assert.deepEqual(siege.route.squads.map(q => q.id), [1, 2]);
+            const def = byKind(ops, "defense")[0];
+            assert.equal(def.verdict.word, "covered");
+            assert.deepEqual(def.route.squads.map(q => q.id), [3]);
+        });
+        test("a playerSiege squad reads as siege", () => {
+            const ops = armyOperations({ rooms: {}, ar: [shared({ sq: [sq({ id: 1, k: "playerSiege" })] })] });
+            assert.deepEqual(ops.map(o => o.kind), ["siege"]);
+        });
+        test("a squad without k on an offense record reads as siege", () => {
+            const ops = armyOperations({ rooms: {}, ar: [shared({ sq: [sq({ id: 1 })] })] });
+            assert.deepEqual(ops.map(o => o.kind), ["siege"]);
+        });
+        test("armySummary sums every squad of a shared record", () => {
+            const s = armySummary({ rooms: {}, ar: [shared()] });
+            assert.equal(s.alive, 1 + 2 + 3);
+            assert.equal(s.lost, 1);
+            assert.equal(s.total, 1 + 2 + 3);
+        });
+        test("a bank room record with a power wave and a defense squad is one defense operation with the verdict", () => {
+            const l = {
+                rooms: {},
+                ar: [shared({ sq: [sq({ id: 1, pw: 1, k: "powerBank" }), sq({ id: 2, k: "defense" })] })],
+                ...dvOnly,
+            };
+            const ops = armyOperations(l);
+            assert.equal(ops.length, 1);
+            assert.equal(ops[0].kind, "defense");
+            assert.equal(ops[0].verdict.word, "covered");
+            assert.deepEqual(ops[0].route.squads.map(q => q.id), [2]);
+        });
     });
     test("armySummary counts verdicts and non-power squads", () => {
         const s = armySummary(latest());

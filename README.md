@@ -68,7 +68,9 @@ rather than the spawn manifest, because the manifest (`roles`) only carries an a
 a *forming* squad still has a queued slot — the moment `ArmyManager` marks a squad engaged, the
 row disappears, so a manifest-based view loses the army exactly while it marches and fights.
 Each route is `home → target` with per-squad status, member slots by status
-`[queued, spawning, alive, dead]` and alive members by location `[home, target, elsewhere]`.
+`[queued, spawning, alive, dead]`, alive members by location `[home, target, elsewhere]` and the squad's
+own kind `k`. One record can hold squads of several kinds: the Army section shows one row per kind word
+(defense, siege, denial, manual), and the Response column leaves denial squads out.
 `routeSummary`/`routePhase` in `public/calc.js` collapse that to one word (forming, staging,
 in transit, deployed, wiped) and `routeStatusText` to one line, which the remote table's
 Response column, the threat board's stronghold card and the Army section's Squads column

@@ -433,6 +433,12 @@ function demoAr(i, n, f) {
     if (i >= Math.floor(n * 0.3)) {
         routes.push({ home: "E21S41", target: "E22S41", kind: "offense", sq: [{ id: 12, st: "engaged", n: [0, 0, 2, 0], at: [0, 2, 0], b: 1 }] });
     }
+    // One record shared by a denial raider and a defense squad: a "denial" row and a "defense" row.
+    routes.push({
+        home: "E27S41", target: "E26S41", kind: "offense",
+        sq: [{ id: 51, st: "engaged", k: "denial", n: [0, 0, 2, 0], at: [0, 2, 0] },
+             { id: 52, st: "engaged", k: "defense", n: [0, 0, 1, 0], at: [0, 1, 0] }],
+    });
     return routes.length ? routes : null;
 }
 
@@ -442,6 +448,7 @@ function demoAr(i, n, f) {
 //   - dv E24S44 undefendable with no squad sent — a verdict-only row naming
 //     the home that gave up, with a retry countdown;
 //   - dv E22S43 not_worth with its wait-vs-respond economy;
+//   - dv E26S41 holding, joined to the defense squad of a record it shares with a denial squad;
 //   - sv E22S41 core committed, joined to the offense route above;
 //   - sv E25S48 awaiting deploy (the pre-activation core in demoRt);
 //   - sv E31S38 above the auto-siege limit — the dark L5 stronghold;
@@ -454,6 +461,7 @@ function demoDv(i, n) {
     if (i >= raidFrom && i < raidTo) rows.push({ rm: "E19S59", v: "holding" });
     rows.push({ rm: "E24S44", v: "undefendable", uh: ["E23S44"], in: 100 - (i % 100) });
     rows.push({ rm: "E22S43", v: "not_worth", ec: [12300, 30100] });
+    rows.push({ rm: "E26S41", v: "holding" });
     return rows;
 }
 

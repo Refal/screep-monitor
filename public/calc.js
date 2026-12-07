@@ -921,7 +921,8 @@ export function remoteEpisodes(history) {
 // hasThreatDetail exactly as an absent `rt` is: "no armies" when the snapshot
 // still carries `thr`, "unknown" when it does not.
 //
-// Per-squad shape: `st` is 'forming' | 'engaged'; `n` is member slots by
+// Per-squad shape: `st` is 'forming' | 'engaged'; `k` is the squad's own kind
+// (absent in an old payload, then the record `kind` applies); `n` is member slots by
 // status [queued, spawning, alive, dead]; `at` is ALIVE members by location
 // [home, target, elsewhere]. An engaged squad never respawns, so its dead
 // count is a permanent loss, not a pending spawn — the two are kept apart
@@ -1015,7 +1016,10 @@ const ROUTE_PHASE_RANK = { wiped: 0, deployed: 1, "in transit": 2, staging: 3, f
 // same pair (nothing in this payload rules that out), the most urgent phase
 // wins rather than an arbitrary array-order pick.
 export function armyRouteFor(latest, home, target) {
-    const routes = armyRoutes(latest).filter(r => r.home === home && r.target === target);
+    return mostUrgentRoute(armyRoutes(latest).filter(r => r.home === home && r.target === target));
+}
+
+function mostUrgentRoute(routes) {
     if (!routes.length) return null;
     return routes.reduce((worst, r) => ROUTE_PHASE_RANK[r.phase] < ROUTE_PHASE_RANK[worst.phase] ? r : worst);
 }
@@ -1109,13 +1113,22 @@ function leftoverRouteText(r) {
     return `${r.alive} left from earlier (${[r.phase, ...(r.boosted ? ["boosted"] : [])].join(", ")})`;
 }
 
+// Denial raiders share a record with the squads that answer a threat in the room, and are not an answer to it.
+function responseRouteFor(latest, home, target) {
+    return mostUrgentRoute((latest?.ar ?? [])
+        .filter(r => r.home === home && r.target === target)
+        .map(r => ({ ...r, sq: (r.sq ?? []).filter(q => squadKindWord(r, q) !== "denial") }))
+        .filter(r => r.sq.length > 0)
+        .map(routeSummary));
+}
+
 // The Response a remote-threat row shows: the `dv` verdict for the current threat
-// first, then the `ar` route, then the `nd` skip reason. `absent` is set (none |
+// first, then the `ar` route without its denial squads, then the `nd` skip reason. `absent` is set (none |
 // unknown | corridor) when there is nothing to show; the caller words it.
 export function remoteResponse(latest, entry) {
     const v = defenseVerdictFor(latest, entry.room);
     const verdict = v ? verdictInfo(DEFENSE_VERDICT, v.v) : null;
-    const route = entry.home ? armyRouteFor(latest, entry.home, entry.room) : null;
+    const route = entry.home ? responseRouteFor(latest, entry.home, entry.room) : null;
     if (v && LOSING_DEFENSE_VERDICTS.has(v.v)) {
         const parts = [verdict.word];
         if (v.in != null) parts.push(`retry in ${v.in}`);
@@ -1307,11 +1320,26 @@ export function campaignTargets(rows, latest) {
 // existing route, so a bank room's defense route can carry harvest squads.
 // A squad without `pw` (defense, manual, or one predating the tag) stays an
 // operation, so no active army is ever hidden from the army view.
-function nonPowerRoutes(latest) {
-    return (latest?.ar ?? [])
-        .map(r => ({ ...r, sq: (r.sq ?? []).filter(q => q.pw == null) }))
-        .filter(r => r.sq.length > 0)
-        .map(routeSummary);
+// A record is shared by squads of several kinds, so operations split a route per
+// kind word, read from the squad's own `k` (the record `kind` for an old payload).
+const KIND_WORD_BY_SQUAD_KIND = { defense: "defense", manual: "manual", denial: "denial" };
+
+function squadKindWord(route, sq) {
+    return KIND_WORD_BY_SQUAD_KIND[sq.k ?? route.kind ?? "defense"] ?? "siege";
+}
+
+function operationRoutes(latest) {
+    const routes = [];
+    for (const r of latest?.ar ?? []) {
+        const groups = new Map();
+        for (const q of r.sq ?? []) {
+            if (q.pw != null) continue;
+            const word = squadKindWord(r, q);
+            groups.set(word, [...(groups.get(word) ?? []), q]);
+        }
+        for (const [word, group] of groups) routes.push({ ...routeSummary({ ...r, sq: group }), kind: word });
+    }
+    return routes;
 }
 
 export const TONE_RANK = { critical: 0, serious: 1, short: 2, na: 3, good: 4 };
@@ -1331,12 +1359,12 @@ export function operationRank(op) {
 }
 
 // One row per thing the army is doing or has decided about, the join of
-// three sources: non-power `ar` routes, `dv` verdicts (joined to the defense
+// three sources: non-power `ar` routes split per squad kind, `dv` verdicts (joined to the defense
 // routes aimed at that room) and `sv` verdicts (joined on home + target). A
 // verdict with no route still gets a row —
 // "undefendable, nobody sent" is the row that matters most. Most urgent first.
 export function armyOperations(latest) {
-    const routes = nonPowerRoutes(latest);
+    const routes = operationRoutes(latest);
     const ops = [];
     const used = new Set();
     for (const v of latest?.dv ?? []) {
@@ -1347,7 +1375,7 @@ export function armyOperations(latest) {
         for (const r of matched) { used.add(r); ops.push({ ...base, home: r.home, route: r }); }
     }
     for (const v of latest?.sv ?? []) {
-        const r = routes.find(x => x.kind === "offense" && x.home === v.h && x.target === v.rm) ?? null;
+        const r = routes.find(x => x.kind === "siege" && x.home === v.h && x.target === v.rm) ?? null;
         if (r) used.add(r);
         ops.push({
             target: v.rm, home: v.h, kind: "siege", code: v.k, route: r, gaveUp: [],
@@ -1357,7 +1385,7 @@ export function armyOperations(latest) {
     for (const r of routes) {
         if (used.has(r)) continue;
         ops.push({
-            target: r.target, home: r.home, kind: r.kind === "offense" ? "siege" : r.kind, code: null, route: r,
+            target: r.target, home: r.home, kind: r.kind, code: null, route: r,
             verdict: null, detail: null, retryIn: null, gaveUp: [],
         });
     }
@@ -1368,7 +1396,7 @@ export function armyOperations(latest) {
 // Empire-wide counts for the Army tile row. Power squads are counted apart —
 // they are shown in full in the Power section.
 export function armySummary(latest) {
-    const ops = nonPowerRoutes(latest);
+    const ops = operationRoutes(latest);
     const powerSquads = armyRoutes(latest ?? {}).reduce((a, r) => a + r.squads.filter(q => q.wave != null).length, 0);
     const dv = latest?.dv ?? [];
     const sv = latest?.sv ?? [];

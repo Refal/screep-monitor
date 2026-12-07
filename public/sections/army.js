@@ -16,9 +16,9 @@ const VERDICT_ABSENT_WHY = "the planners only decide remotes a home plans and si
 
 function verdictBadgeCell(op) {
     if (!op.verdict) {
-        return op.kind === "manual"
-            ? naCell("manual", "launched by hand from the console — no planner verdict applies")
-            : naCell("no cached verdict", VERDICT_ABSENT_WHY);
+        if (op.kind === "manual") return naCell("manual", "launched by hand from the console — no planner verdict applies");
+        if (op.kind === "denial") return naCell("no verdict", "denial raids are planned from the denial ledger — no planner verdict applies");
+        return naCell("no cached verdict", VERDICT_ABSENT_WHY);
     }
     const td = document.createElement("td");
     td.append(makeBadge(cssVar(TONE_COLOR[op.verdict.tone] ?? TONE_COLOR.na),
@@ -75,7 +75,7 @@ const ARMY_COLUMNS = [
     { key: "home", label: "Home", hint: "the colony that fields the squad; for a defense nobody took, the homes that gave up",
       sort: op => op.home ?? op.gaveUp[0], cell: opHomeCell },
     { key: "kind", label: "Kind",
-      hint: "defense — a squad protecting a room; siege — an attack on an invader core or stronghold; manual — launched by hand",
+      hint: "defense — a squad protecting a room; siege — an attack on an invader core or stronghold; manual — launched by hand; denial — raiders cutting an enemy's remote income",
       sort: op => op.kind, cell: op => textCell(op.kind) },
     { key: "verdict", label: "Verdict",
       hint: `the planner's latest decision: covered / holding / undefendable / waited out for defense, the committed objective or the reason it is holding for a siege. It is the planner's cache, ${SAMPLED_NOTE}`,

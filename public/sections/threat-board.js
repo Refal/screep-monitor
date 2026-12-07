@@ -152,7 +152,7 @@ function roomThreatCard(item) {
         card.append(boardRow("Operations", ops.map(op => {
             if (op.home !== item.room) return `→ ${op.target}: gave up (${op.verdict.word})`;
             if (op.verdict) return `→ ${op.target}: ${op.verdict.word}`;
-            return `→ ${op.target}: ${op.kind === "manual" ? "manual · " : ""}${op.route.phase}`;
+            return `→ ${op.target}: ${op.kind === "manual" || op.kind === "denial" ? `${op.kind} · ` : ""}${op.route.phase}`;
         }).join(" · "), toneClass(worstTone(tones))));
     }
     return card;
