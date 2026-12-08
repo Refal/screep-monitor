@@ -1197,6 +1197,7 @@ export const CAMPAIGN_PAUSE = {
     energy:          { word: "energy", tone: "short", explain: "the home is low on storage energy, or cannot afford the squad's dearest body" },
     "war-chest":     { word: "war chest", tone: "short", explain: "the home's boost stock is below the war-chest gate" },
     boosts:          { word: "boosts", tone: "short", explain: "the labs lack a boost the squad needs" },
+    probe:           { word: "probe", tone: "na", explain: "the home's first squad is being measured; relief waits for the nuke-or-squad comparison" },
 };
 
 export const CAMPAIGN_DOCTRINE = {
