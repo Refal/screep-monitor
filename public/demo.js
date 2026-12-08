@@ -269,8 +269,6 @@ function demoRoles(k) {
         { r: "source_miner", c: 2, d: 2 }, { r: "builder", c: 1, d: 2 },
         { r: "remote_miner", rm: "E16S57", c: 1, d: 2 },
     ];
-    // Civil rows for the demo ledger routes (rl), so Net /t/c has distinct
-    // divisors; E24S48 and E30S38 aren't demo rooms, so their routes read "—".
     if (k === 0) base.push({ r: "remote_hauler", rm: "E16S57", c: 3, d: 3 }, { r: "reserver", rm: "E16S57", c: 1, d: 1 });
     if (k === 1) base.push({ r: "remote_miner", rm: "E19S59", c: 1, d: 1 }, { r: "remote_hauler", rm: "E19S59", c: 2, d: 2 });
     if (k === 2) {
@@ -524,15 +522,15 @@ function demoPc(i, n) {
 function demoRl(i, f) {
     const swing = 12000 - (i * 97) % 1500;
     const rows = [
-        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), w: swing },
-        { h: "E18S59", rm: "E19S59", in: Math.round(swing * 5.4), out: Math.round(swing * 7.9), w: swing },
-        { h: "E21S41", rm: "E22S41", in: Math.round(swing * 17.8), out: Math.round(swing * 4.6), w: swing },
+        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), ct: Math.round(swing * 5), w: swing },
+        { h: "E18S59", rm: "E19S59", in: Math.round(swing * 5.4), out: Math.round(swing * 7.9), ct: Math.round(swing * 3), w: swing },
+        { h: "E21S41", rm: "E22S41", in: Math.round(swing * 17.8), out: Math.round(swing * 4.6), ct: Math.round(swing * 11), w: swing },
     ];
     if (f > 0.25) {
         const w = Math.min(12000, Math.round((f - 0.25) * 16000));
-        rows.push({ h: "E24S48", rm: "E25S48", in: Math.round(w * 6.5), out: Math.round(w * 9.0), w });
+        rows.push({ h: "E24S48", rm: "E25S48", in: Math.round(w * 6.5), out: Math.round(w * 9.0), ct: Math.round(w * 6), w });
     }
-    rows.push({ h: "E30S38", rm: "E31S38", in: 0, out: Math.round(Math.min(swing, 2400) * 5), w: Math.min(swing, 2400) });
+    rows.push({ h: "E30S38", rm: "E31S38", in: 0, out: Math.round(Math.min(swing, 2400) * 5), ct: Math.round(Math.min(swing, 2400) * 2), w: Math.min(swing, 2400) });
     return rows;
 }
 
