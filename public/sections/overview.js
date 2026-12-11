@@ -27,7 +27,7 @@ export function renderTiles() {
         tiles.push({ label: "GPL", value: latest.gpl.l, delta: `${gplPct.toFixed(1)}% to ${latest.gpl.l + 1}`, sub: etaText(gplEta) });
     }
     tiles.push(
-        { label: "CPU bucket", value: fmtInt.format(latest.cpu.b), delta: `used ${latest.cpu.u.toFixed(1)} / ${latest.cpu.l}` },
+        { label: "CPU bucket", value: fmtInt.format(latest.cpu.b), delta: latest.cpu.a != null ? `avg ${latest.cpu.a.toFixed(1)} / ${latest.cpu.l}` : `stats tick ${latest.cpu.u.toFixed(1)} / ${latest.cpu.l}` },
         { label: "Credits", value: compact(latest.cr), delta: first ? `${latest.cr - first.cr >= 0 ? "+" : ""}${compact(latest.cr - first.cr)} over range` : "" },
         { label: "Rooms", value: Object.keys(latest.rooms).length, delta: "owned" },
         { label: "Creeps", value: creepCount(latest), delta: "alive (tracked roles)" },
@@ -175,9 +175,12 @@ export function renderEmpireCharts() {
             { yMax: 100, unit: "%" });
         renderLine("gplRate", "c-gpl-rate", rateDatasets("GPL/tick", r => r.gpl));
     }
-    const cpuSeries = history.map(r => r.cpu.u);
+    const cpuSeries = history.map(r => r.cpu.a ?? null);
     const cpuAvg = average(cpuSeries);
-    const cpuDatasets = [lineDataset("CPU used", cpuSeries, "--series-1")];
+    const cpuDatasets = [lineDataset("CPU avg (before Memory serialize)", cpuSeries, "--series-1")];
+    const cpuMax = lineDataset("max", history.map(r => r.cpu.m ?? null), "--series-2");
+    Object.assign(cpuMax, { borderWidth: 1, pointRadius: 0, pointHoverRadius: 0 });
+    cpuDatasets.push(cpuMax);
     if (cpuAvg != null) cpuDatasets.push(avgLineDataset(`avg ${compact(cpuAvg)}`, cpuAvg));
     const cpuLimit = lineDataset(`limit ${latest.cpu.l}`, history.map(r => r.cpu.l), "--series-3");
     Object.assign(cpuLimit, { borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0, tension: 0 });
