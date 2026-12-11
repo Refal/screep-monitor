@@ -387,8 +387,8 @@ export const ZONE_RAMPART_TARGETS = { 1: 2_000, 2: 10_000, 3: 20_000, 4: 200_000
 // verbatim. Only used to explain `sc` in words; the bot resolves the class
 // itself (classifyStorageRoom) and the dashboard never re-derives it.
 export const OUTPOST_MAX_RCL = 6;
-export const VAULT_GRADUATION_HITS = 6_000_000;
-export const VAULT_FLOOR_HITS = 3_500_000;
+export const VAULT_GRADUATION_HITS = 10_000_000;
+export const VAULT_FLOOR_HITS = 5_000_000;
 
 // `sc` (vault/outpost/drain) plus `scm` (pin/config, only when an override decided
 // it) → cell word and its explanation. null when the snapshot predates `sc`.
