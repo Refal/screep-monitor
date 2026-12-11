@@ -482,7 +482,7 @@ function demoPc(i, n) {
     const rows = [
         {
             tg: "E33S31", ow: "Marauder", va: (i % 50) * 120,
-            rg: [24, 11, 0], wb: [21000000 - vision * 1700000, 22, 31], ke: 9, sm: [2, 0], cl: 14, rp: 120,
+            rg: [24, 11, 0], wb: [21000000 - vision * 1700000, 22, 31], ke: 9, sm: [2, 0], cl: 14, rp: 120, te: Math.max(0, 180000 - vision * 40000),
             ln: [
                 ["E24S48", "pair", Math.round((0.18 + vision * 0.06) * 100) / 100, null],
                 ["E30S38", "trio", 0.31, null],
@@ -492,7 +492,7 @@ function demoPc(i, n) {
         },
         {
             tg: "E19S53", ow: "BigCatCat", va: (i % 50) * 120,
-            rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0],
+            rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0], te: 412000,
             ln: [["E24S48", "pair", 0.09, "safe-mode"], ["E21S41", "quad", 0.4, "boosts"]],
         },
         { tg: "E36S29", ow: "Drifter", va: 4000, ln: [] },

@@ -125,6 +125,10 @@ function controllerCell(c) {
     return td;
 }
 
+function targetEnergyCell(c) {
+    return c.te == null ? naCell("—", NOT_PUBLISHED) : textCell(compact(c.te));
+}
+
 function visionAgeCell(c) {
     return c.va == null ? naCell("—", NOT_PUBLISHED) : textCell(ticksText(c.va), c.va > 2000 ? toneClass("short") : undefined);
 }
@@ -136,6 +140,7 @@ const CAMPAIGN_COLUMNS = [
     { key: "lanes", label: "Lanes", hint: "one lane per home: its squad, ratio and pause", cell: lanesCell },
     { key: "ring", label: "Ring", tier: 3, cell: ringCell },
     { key: "weakest", label: "Weakest barrier", hint: `hits of the weakest barrier at the last vision — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
+    { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision with no armed owner creep — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },
     { key: "keys", label: "Key structures", tier: 3, hint: "hostile spawns plus towers", sort: c => c.ke, cell: keyStructuresCell },
     { key: "cleanup", label: "Cleanup targets", tier: 3, hint: "hostile priority structures the cleanup dismantler takes", sort: c => c.cl, cell: cleanupTargetsCell },
     { key: "controller", label: "Controller", hint: "level, ticks to downgrade, upgrade block left and whether an attacker can reach it", cell: controllerCell },
