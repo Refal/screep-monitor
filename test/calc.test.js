@@ -19,6 +19,7 @@ import {
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignController, campaignSpend, campaignNow,
+    laneDecisionText, laneMeasuredText, laneTargetText, campaignNukeDecision,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
@@ -2372,6 +2373,79 @@ describe("player campaigns (pc)", () => {
             ["E1S1", "pair", 0.46, "safe mode"], ["E2S2", "square squad", 1.2, null], ["E3S3", null, null, "no seat"],
         ]);
         assert.deepEqual(campaignLanes({ tg: "W1N1" }), []);
+    });
+
+    describe("lane decision numbers", () => {
+        const HOLD_AT = 1;
+        const lane = (doctrine, ratio, hold, seatless, extra = {}) => campaignLanes(row("W1N1", { ln: [["E1S1", doctrine, ratio, null, hold, seatless, ...(extra.tail ?? [null, null, null])]] }))[0];
+        const DECISION_CASES = [
+            { name: "a seatless pair on an open ring", l: lane("pair", null, 0, 1), text: "seatless pair" },
+            { name: "a seatless pair on a closed ring (ratio present)", l: lane("pair", 0.5, 0, 1), text: "seatless pair" },
+            { name: "a seatless trio keeps its own ratio, not the seatless pair text", l: lane("trio", 0.5, 0, 1), text: "ratio 0.50" },
+            { name: "a pair whose trio does not size", l: lane("pair", null, 0, 0), text: "trio does not size" },
+            { name: "a pair held by a trio at ratio at least 1", l: lane("pair", HOLD_AT + 0.2, 1, 0), text: "trio holds · ratio 1.20 ≥ 1" },
+            { name: "a pair held by a trio at exactly the published ratio 1", l: lane("pair", HOLD_AT, 1, 0), text: "trio holds · ratio 1.00 ≥ 1" },
+            { name: "a pair held by a trio below ratio 1 (melee seen)", l: lane("pair", 0.5, 1, 0), text: "trio holds · melee seen" },
+            { name: "a pair whose true ratio 0.996 is published floored as 0.99 with hold 0", l: lane("pair", 0.99, 0, 0), text: "trio ratio 0.99, below hold" },
+            { name: "a pair whose true ratio 0.996 is published floored as 0.99 with hold 1 (melee seen)", l: lane("pair", 0.99, 1, 0), text: "trio holds · melee seen" },
+            { name: "a pair with a ratio below hold", l: lane("pair", 0.46, 0, 0), text: "trio ratio 0.46, below hold" },
+            { name: "a trio keeps its own ratio", l: lane("trio", 0.31, 0, 0), text: "ratio 0.31" },
+            { name: "a quad keeps its own ratio", l: lane("quad", 1.4, 0, 0), text: "ratio 1.40" },
+            { name: "a no-seat lane has no note", l: lane(null, null, 0, 0), text: null },
+            { name: "an old 4-element lane keeps today's text", l: campaignLanes(row("W1N1", { ln: [["E1S1", "pair", 0.46, null]] }))[0], text: "ratio 0.46" },
+            { name: "an old 4-element lane without a ratio", l: campaignLanes(row("W1N1", { ln: [["E1S1", "pair", null, null]] }))[0], text: "no ratio" },
+        ];
+        for (const { name, l, text } of DECISION_CASES) {
+            test(`laneDecisionText: ${name}`, () => {
+                assert.equal(laneDecisionText(l), text);
+            });
+        }
+
+        test("campaignLanes reads net, member count and target; an old row gives nulls", () => {
+            const read = tail => lane("pair", 0.5, 0, 0, { tail });
+            assert.deepEqual([read([807400, 2, [48, 32, 32500000]])].map(l => [l.net, l.netMembers, l.target])[0], [807400, 2, { x: 48, y: 32, hits: 32500000 }]);
+            assert.equal(read([-120000, 2, null]).net, -120000);
+            assert.deepEqual(read([null, null, [48, 32, null]]).target, { x: 48, y: 32, hits: null });
+            const old = campaignLanes(row("W1N1", { ln: [["E1S1", "pair", 0.5, null]] }))[0];
+            assert.deepEqual([old.net, old.netMembers, old.target, old.hold, old.seatless], [null, null, null, null, null]);
+        });
+
+        test("the measured and target texts", () => {
+            assert.equal(laneMeasuredText(lane("pair", 0.5, 0, 0, { tail: [4500000, 2, null] })), "measured 4.5M/life");
+            assert.equal(laneMeasuredText(lane("pair", 0.5, 0, 0, { tail: [4500000, 3, null] })), "measured 4.5M/life (3 creeps)");
+            assert.equal(laneMeasuredText(lane("pair", 0.5, 0, 0, { tail: [-120000, 2, null] })), "measured -120K/life");
+            assert.equal(laneMeasuredText(lane("pair", 0.5, 0, 0)), null);
+            assert.equal(laneTargetText(lane("pair", 0.5, 0, 0, { tail: [null, null, [48, 32, 32500000]] })), "seat 48,32 · target 32.5M");
+            assert.equal(laneTargetText(lane("pair", 0.5, 0, 0, { tail: [null, null, [48, 32, null]] })), "seat 48,32 · target hits unknown");
+            assert.equal(laneTargetText(lane("pair", 0.5, 0, 0)), null);
+        });
+    });
+
+    describe("campaignNukeDecision", () => {
+        const NF = { h: "E25S43", b: 807400, l0: 34300000, l1: 32500000, o: 1, t: 120 };
+        const CASES = [
+            { name: "the nuke lower", c: { cp: { n: 120, s: 300 } }, winner: "nuke" },
+            { name: "the squad lower", c: { cp: { n: 400, s: 300 } }, winner: "squad" },
+            { name: "only the nuke", c: { cp: { n: 120 } }, winner: "nuke" },
+            { name: "only the squad", c: { cp: { s: 300 } }, winner: "squad" },
+            { name: "an empty comparison", c: { cp: {} }, winner: "squad" },
+            { name: "a flight without a comparison", c: { nf: NF }, winner: null },
+        ];
+        for (const { name, c, winner } of CASES) {
+            test(`winner: ${name}`, () => {
+                assert.equal(campaignNukeDecision(row("W1N1", c)).winner, winner);
+            });
+        }
+
+        test("the flight and the per-hit numbers are read; neither published gives null", () => {
+            const d = campaignNukeDecision(row("W1N1", { nf: NF, cp: { n: 120, s: 300 } }));
+            assert.deepEqual(d, {
+                flight: { home: "E25S43", budget: 807400, lineAtLaunch: 34300000, lineNow: 32500000, opens: true, landsIn: 120 },
+                nukePerHit: 120, squadPerHit: 300, winner: "nuke",
+            });
+            assert.deepEqual(campaignNukeDecision(row("W1N1", { nf: { ...NF, o: 0 } })).flight.opens, false);
+            assert.equal(campaignNukeDecision(row("W1N1")), null);
+        });
     });
 
     test("ring and safe mode: missing optional fields give null", () => {

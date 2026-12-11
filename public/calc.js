@@ -1181,9 +1181,14 @@ export function siegeVerdictFor(latest, home, room) {
 // Row: { tg, ow, oc?, va?, rg?, wb?, ke?, sm?, cl?, ct?, rp?, ln, sp? }. `ct` is the
 // target controller [level, ticks to downgrade, upgrade-block ticks left, open to an
 // attacker 1|0] at the last vision. One lane per
-// home that attacks the room: `ln` is [home, doctrine, ratio, pause][] with null
-// where a lane has none (a no-seat lane has no doctrine and no ratio; no pause
-// means the lane is fielding). A campaign ends only as `oc` unclaimed |
+// home that attacks the room: `ln` is [home, doctrine, ratio, pause, hold, seatless,
+// net, netMembers, target][] with null where a lane has none (a no-seat lane has no
+// doctrine and no ratio; no pause means the lane is fielding). hold 1|0: the trio
+// holds the lane; seatless 1|0: a pair with no seat; net: measured hits per squad
+// life; target: [seat x, seat y, primary hits|null]. Old rows have only the first 4.
+// `nf` { h, b, l0, l1, o, t } is a tracked nuke flight (home, budget, line hits at
+// launch and now, opens 1|0, ticks to land); `cp` { n?, s? } the last nuke and
+// squad credits per hit. A campaign ends only as `oc` unclaimed |
 // owner-changed. `wb` is known only at a vision (~every 1000 ticks), so it is a
 // step value: it repeats between visions and changes once per vision. Like
 // dv/sv, never degraded — absent means no campaign. Unknown codes render muted.
@@ -1222,15 +1227,70 @@ export function campaigns(latest) {
     return [...(latest?.pc ?? [])].sort((a, b) => campaignEnded(a) - campaignEnded(b) || cmpRoom(a.tg, b.tg));
 }
 
-// Lanes as { home, doctrine, ratio, pause } with the pause's label; [] when `ln` is absent.
+const DOCTRINE_MEMBERS = { pair: 2, trio: 3, quad: 4 };
+
+function laneTarget(target) {
+    if (!Array.isArray(target)) return null;
+    const [x, y, hits] = target;
+    return { x, y, hits: Number.isFinite(hits) ? hits : null };
+}
+
+// Lanes as { home, doctrine, doctrineKey, ratio, pause, hold, seatless, net, netMembers, target }
+// with the pause's label; [] when `ln` is absent. hold and seatless are null on an old row.
 export function campaignLanes(c) {
     if (!Array.isArray(c.ln)) return [];
-    return c.ln.map(([home, doctrine, ratio, pause]) => ({
+    return c.ln.map(([home, doctrine, ratio, pause, hold, seatless, net, netMembers, target]) => ({
         home,
         doctrine: doctrine == null ? null : (CAMPAIGN_DOCTRINE[doctrine] ?? doctrine),
+        doctrineKey: doctrine ?? null,
         ratio: Number.isFinite(ratio) ? ratio : null,
         pause: pause == null ? null : campaignPauseInfo(pause),
+        hold: hold == null ? null : hold === 1,
+        seatless: seatless == null ? null : seatless === 1,
+        net: Number.isFinite(net) ? net : null,
+        netMembers: Number.isFinite(netMembers) ? netMembers : null,
+        target: laneTarget(target),
     }));
+}
+
+const ratioText = ratio => (ratio == null ? "no ratio" : `ratio ${ratio.toFixed(2)}`);
+
+// What decided the lane's doctrine; null for a no-seat lane of a current row. An old
+// 4-element lane keeps the plain ratio text.
+export function laneDecisionText(lane) {
+    if (lane.hold == null || lane.seatless == null) return ratioText(lane.ratio);
+    if (lane.doctrineKey == null) return null;
+    if (lane.seatless && lane.doctrineKey === "pair") return "seatless pair";
+    if (lane.doctrineKey !== "pair") return ratioText(lane.ratio);
+    if (lane.hold) return lane.ratio != null && lane.ratio >= 1 ? `trio holds · ${ratioText(lane.ratio)} ≥ 1` : "trio holds · melee seen";
+    if (lane.ratio == null) return "trio does not size";
+    return `trio ${ratioText(lane.ratio)}, below hold`;
+}
+
+// The measured net of the lane's home, with the creep count when it is not the doctrine's squad.
+export function laneMeasuredText(lane) {
+    if (lane.net == null) return null;
+    const differs = lane.netMembers != null && lane.netMembers !== DOCTRINE_MEMBERS[lane.doctrineKey];
+    return `measured ${compact(lane.net)}/life${differs ? ` (${lane.netMembers} creeps)` : ""}`;
+}
+
+export function laneTargetText(lane) {
+    if (!lane.target) return null;
+    const { x, y, hits } = lane.target;
+    return `seat ${x},${y} · target ${hits == null ? "hits unknown" : compact(hits)}`;
+}
+
+// The fired salvo (nf) and the last credits-per-hit comparison (cp); null when neither is published.
+// winner follows the bot's console: the nuke wins when it removed hits and is cheaper per hit or the squad has none.
+export function campaignNukeDecision(c) {
+    const nf = c.nf ?? null;
+    const cp = c.cp ?? null;
+    if (!nf && !cp) return null;
+    const nukePerHit = Number.isFinite(cp?.n) ? cp.n : null;
+    const squadPerHit = Number.isFinite(cp?.s) ? cp.s : null;
+    const winner = cp == null ? null : nukePerHit != null && (squadPerHit == null || nukePerHit < squadPerHit) ? "nuke" : "squad";
+    const flight = nf ? { home: nf.h, budget: nf.b, lineAtLaunch: nf.l0, lineNow: nf.l1, opens: nf.o === 1, landsIn: nf.t } : null;
+    return { flight, nukePerHit, squadPerHit, winner };
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;

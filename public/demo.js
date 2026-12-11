@@ -484,25 +484,28 @@ function demoPc(i, n) {
             tg: "E33S31", ow: "Marauder", va: (i % 50) * 120,
             rg: [24, 11, 0], wb: [21000000 - vision * 1700000, 22, 31], ke: 9, sm: [2, 0], cl: 14, rp: 120, te: Math.max(0, 180000 - vision * 40000),
             ln: [
-                ["E24S48", "pair", Math.round((0.18 + vision * 0.06) * 100) / 100, null],
-                ["E30S38", "trio", 0.31, null],
-                ["E21S49", null, null, "no-seat"],
+                ["E24S48", "pair", Math.round((0.18 + vision * 0.06) * 100) / 100, null, 0, 0, 807400, 2, [48, 32, 21000000 - vision * 1700000]],
+                ["E30S38", "trio", 0.31, null, 0, 0, 3144500, 3, [12, 40, null]],
+                ["E21S49", null, null, "no-seat", 0, 0, null, null, null],
             ],
+            nf: { h: "E24S48", b: 807400, l0: 34300000, l1: 32500000 - vision * 100000, o: 1, t: Math.max(0, 1200 - i * 10) },
+            cp: { n: 120, s: 300 },
             sp: { wv: { e: 41000 + vision * 2000, c: { XGHO2: 240 } }, dn: 7800 + vision * 450 },
         },
         {
             tg: "E19S53", ow: "BigCatCat", va: (i % 50) * 120,
             rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0], te: 412000,
-            ln: [["E24S48", "pair", 0.09, "safe-mode"], ["E21S41", "quad", 0.4, "boosts"]],
+            ln: [["E24S48", "pair", null, "safe-mode", 0, 1, null, null, null], ["E21S41", "quad", 0.4, "boosts", 0, 0, 120000, 4, [20, 30, 15000000]]],
+            cp: {},
         },
         { tg: "E36S29", ow: "Drifter", va: 4000, ln: [] },
         {
             tg: "E31S35", ow: "Holdout", va: (i % 50) * 120, rg: [18, 6, 0], ke: 0, cl: 0, sm: [0, 0],
-            ct: [8, Math.max(0, 420000 - i * 6000), Math.max(0, 1000 - (i * 120) % 1000), 1], ln: [["E24S48", null, null, "cleanup"]],
+            ct: [8, Math.max(0, 420000 - i * 6000), Math.max(0, 1000 - (i * 120) % 1000), 1], ln: [["E24S48", null, null, "cleanup", 0, 0, null, null, null]],
         },
         {
             tg: "E27S41", ow: "Walled", va: 3000, rg: [26, 9, 0], ke: 0, cl: 0, sm: [0, 0],
-            ct: [6, 84000, 0, 0], ln: [["E24S48", null, null, "cleanup"]],
+            ct: [6, 84000, 0, 0], ln: [["E24S48", null, null, "cleanup", 0, 0, null, null, null]],
         },
     ];
     if (i >= Math.floor(n * 0.5)) {

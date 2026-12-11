@@ -1,6 +1,6 @@
 // Player campaigns section (pc). Stronghold sieges are the Army section's.
 import {
-    campaignController, campaignLanes, campaignNow, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
+    campaignController, campaignLanes, campaignNow, campaignNukeDecision, laneDecisionText, laneMeasuredText, laneTargetText, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
 } from "../calc.js";
 import { lineDataset, renderLine } from "../charts/core.js";
 import { $, cssVar, fmtInt } from "../dom.js";
@@ -29,14 +29,48 @@ function lanesCell(c) {
     const lanes = campaignLanes(c);
     if (!lanes.length) return naCell("none yet", "the lanes appear at the first assess of the target");
     const td = document.createElement("td");
-    td.title = "one lane per home: its squad, ratio (squad work over the barrier line plus repair; 1 or more means one squad cuts the line in its lifetime) and why it is paused";
+    td.title = "one lane per home: its squad, what decided pair or trio (the ratio belongs to the hold-in-place trio: its work over the barrier line plus repair; 1 or more holds it), why it is paused, the measured hits cut per squad life and the barrier it works";
     for (const lane of lanes) {
         const el = document.createElement("div");
         el.className = "cell-note";
-        const ratio = lane.ratio == null ? "no ratio" : `ratio ${compact(lane.ratio)}`;
-        el.append(`${lane.home} · ${lane.doctrine ?? "no squad"} · ${ratio} · `);
+        const decision = laneDecisionText(lane);
+        el.append(`${[lane.home, lane.doctrine ?? "no squad", decision].filter(Boolean).join(" · ")} · `);
         el.append(lane.pause ? lanePauseBadge(lane.pause) : "fielding");
         if (lane.pause) el.title = lane.pause.explain;
+        td.append(el);
+        const extra = [laneMeasuredText(lane), laneTargetText(lane)].filter(Boolean);
+        if (extra.length) {
+            const detail = document.createElement("div");
+            detail.className = "cell-note";
+            detail.textContent = extra.join(" · ");
+            td.append(detail);
+        }
+    }
+    return td;
+}
+
+const perHitText = value => (value == null ? "n/a" : `${compact(value)} cr/hit`);
+
+function nukeDecisionCell(c) {
+    const decision = campaignNukeDecision(c);
+    const rule = "the nuke wins when its credits per hit removed are lower than the squad's credits per net hit, or when the squad's net is 0 or less";
+    if (!decision) return naCell("—", `no nuke flight and no comparison yet. ${rule}`);
+    const td = document.createElement("td");
+    td.title = rule;
+    const { flight, nukePerHit, squadPerHit, winner } = decision;
+    const lines = [];
+    if (flight) {
+        lines.push(`salvo ${flight.home} · line ${compact(flight.lineAtLaunch)} → ${compact(flight.lineNow)} · ${flight.opens ? "opens" : "does not open"} · vs squad net ${compact(flight.budget)} · lands in ${flight.landsIn}t`);
+    }
+    if (winner) {
+        const compared = nukePerHit == null && squadPerHit == null ? "squad (nuke removed no hits)"
+            : `nuke ${perHitText(nukePerHit)} vs squad ${perHitText(squadPerHit)} → ${winner}`;
+        lines.push(`last comparison: ${compared}`);
+    }
+    for (const text of lines) {
+        const el = document.createElement("div");
+        el.className = "cell-note";
+        el.textContent = text;
         td.append(el);
     }
     return td;
@@ -137,7 +171,8 @@ const CAMPAIGN_COLUMNS = [
     { key: "target", label: "Target", primary: true, sort: c => c.tg, cell: c => roomLinkCell(c.tg) },
     { key: "owner", label: "Owner", sort: c => c.ow, cell: c => textCell(c.ow) },
     { key: "now", label: "Now", hint: "what the bot is doing to this campaign right now", cell: nowCell },
-    { key: "lanes", label: "Lanes", hint: "one lane per home: its squad, ratio and pause", cell: lanesCell },
+    { key: "lanes", label: "Lanes", hint: "one lane per home: its squad, what decided pair or trio, pause, measured net and target", cell: lanesCell },
+    { key: "nuke", label: "Nuke vs squad", hint: "the fired salvo and the last credits-per-hit comparison of the nuke against the squad", cell: nukeDecisionCell },
     { key: "ring", label: "Ring", tier: 3, cell: ringCell },
     { key: "weakest", label: "Weakest barrier", hint: `hits of the weakest barrier at the last vision — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
     { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision with no armed owner creep — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },
