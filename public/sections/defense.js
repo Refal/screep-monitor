@@ -1,7 +1,8 @@
 // Defense section.
 import {
     compact, CRITICAL_RAMPART_HITS, fmtDuration, fmtHits, isCriticalZone, isOutgunned, netTowerDps,
-    observedMsPerTick, postureRank, quietRooms, sortByPosture,
+    observedMsPerTick, OUTPOST_MAX_RCL, postureRank, quietRooms, sortByPosture, VAULT_FLOOR_HITS,
+    VAULT_GRADUATION_HITS,
 } from "../calc.js";
 import { $, fmtInt } from "../dom.js";
 import { history, latest } from "../state.js";
@@ -112,7 +113,7 @@ function defenseColumns() {
           hint: "weakest rampart inside the configured defender zone — the one you actually fight behind",
           sort: ([, r]) => r.thr?.defRmp, cell: ([, r]) => zoneCell(r.thr?.defRmp, r.rcl.l) },
         { key: "sc", label: "Class",
-          hint: "storage class — a vault holds the empire's war chest, an outpost keeps only what its own defense consumes; above RCL 6 a room graduates to vault at 5.0M zone hits and reverts below 3.0M, unless pinned or overridden in config",
+          hint: `storage class — a vault holds the empire's war chest, an outpost keeps only what its own defense consumes; above RCL ${OUTPOST_MAX_RCL} a room graduates to vault at ${fmtHits(VAULT_GRADUATION_HITS)} zone hits and reverts below ${fmtHits(VAULT_FLOOR_HITS)}, unless pinned or overridden in config`,
           sort: ([, r]) => r.sc, cell: ([, r]) => storageClassCell(r) },
         { key: "defenders", label: "Defenders",
           hint: "home defense fleet from the live spawn manifest, plus this room's standing remote guards; on-demand squads are in the Army section",
