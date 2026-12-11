@@ -160,7 +160,8 @@ function controllerCell(c) {
 }
 
 function targetEnergyCell(c) {
-    return c.te == null ? naCell("—", NOT_PUBLISHED) : textCell(compact(c.te));
+    if (c.te == null) return naCell("—", NOT_PUBLISHED);
+    return c.ta ? textCell(`${compact(c.te)} · armed creep present`, toneClass("na")) : textCell(compact(c.te));
 }
 
 function visionAgeCell(c) {
@@ -175,7 +176,7 @@ const CAMPAIGN_COLUMNS = [
     { key: "nuke", label: "Nuke vs squad", hint: "the fired salvo and the last credits-per-hit comparison of the nuke against the squad", cell: nukeDecisionCell },
     { key: "ring", label: "Ring", tier: 3, cell: ringCell },
     { key: "weakest", label: "Weakest barrier", hint: `hits of the weakest barrier at the last vision — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
-    { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision with no armed owner creep — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },
+    { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision; a reading taken with an armed creep in the room is marked and not trusted by the bot — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },
     { key: "keys", label: "Key structures", tier: 3, hint: "hostile spawns plus towers", sort: c => c.ke, cell: keyStructuresCell },
     { key: "cleanup", label: "Cleanup targets", tier: 3, hint: "hostile priority structures the cleanup dismantler takes", sort: c => c.cl, cell: cleanupTargetsCell },
     { key: "controller", label: "Controller", hint: "level, ticks to downgrade, upgrade block left and whether an attacker can reach it", cell: controllerCell },

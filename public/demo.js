@@ -494,7 +494,7 @@ function demoPc(i, n) {
         },
         {
             tg: "E19S53", ow: "BigCatCat", va: (i % 50) * 120,
-            rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0], te: 412000,
+            rg: [30, 8, 0], wb: [15000000, 14, 3], ke: 6, sm: [7, 0], te: 412000, ta: 1,
             ln: [["E24S48", "pair", null, "safe-mode", 0, 1, null, null, null], ["E21S41", "quad", 0.4, "boosts", 0, 0, 120000, 4, [20, 30, 15000000]]],
             cp: {},
         },
