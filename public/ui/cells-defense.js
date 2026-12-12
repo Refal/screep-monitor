@@ -97,7 +97,7 @@ export function safeModeCell(thr) {
 // `rcl` resolves the RCL-scaled repair target the hits are ramped against, so
 // a healthy low-RCL rampart and a neglected high-RCL one never read the same
 // color.
-export const ZONE_ABSENT = { word: "no zone", why: "no rampart inside the configured defender zone" };
+export const ZONE_ABSENT = { word: "no ring", why: "no rampart on the defender zone ring" };
 
 export function zoneCell(hits, rcl) {
     const td = document.createElement("td");
