@@ -175,7 +175,7 @@ const CAMPAIGN_COLUMNS = [
     { key: "lanes", label: "Lanes", hint: "one lane per home: its squad, what decided pair or trio, pause, measured net and target", cell: lanesCell },
     { key: "nuke", label: "Nuke vs squad", hint: "the fired salvo and the last credits-per-hit comparison of the nuke against the squad", cell: nukeDecisionCell },
     { key: "ring", label: "Ring", tier: 3, cell: ringCell },
-    { key: "weakest", label: "Weakest barrier", hint: `hits of the weakest barrier at the last vision — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
+    { key: "weakest", label: "Cheapest line", hint: `hits summed over every line from outside to the nearest spawn or tower, at its first barrier; equals the weakest cover rampart once the ring is open — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
     { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision; a reading taken with an armed creep in the room is marked and not trusted by the bot — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },
     { key: "keys", label: "Key structures", tier: 3, hint: "hostile spawns plus towers", sort: c => c.ke, cell: keyStructuresCell },
     { key: "cleanup", label: "Cleanup targets", tier: 3, hint: "hostile priority structures the cleanup dismantler takes", sort: c => c.cl, cell: cleanupTargetsCell },
@@ -230,7 +230,7 @@ export function renderCampaignCharts() {
     targets.forEach((tg, i) => {
         const t = campaignTrend(history, tg);
         const color = SERIES[i % SERIES.length];
-        ring.push(stepDataset(`${tg} weakest barrier`, t.wb, color));
+        ring.push(stepDataset(`${tg} cheapest line`, t.wb, color));
         ratio.push(stepDataset(`${tg} best lane ratio`, t.ratio, color));
     });
     renderLine("campaignRing", "c-campaign-ring", ring);

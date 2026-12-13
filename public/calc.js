@@ -1189,7 +1189,7 @@ export function siegeVerdictFor(latest, home, room) {
 // `nf` { h, b, l0, l1, o, t } is a tracked nuke flight (home, budget, line hits at
 // launch and now, opens 1|0, ticks to land); `cp` { n?, s? } the last nuke and
 // squad credits per hit. A campaign ends only as `oc` unclaimed |
-// owner-changed. `wb` is known only at a vision (~every 1000 ticks), so it is a
+// owner-changed. `wb` (cheapest line to a spawn or tower) is known only at a vision (~every 1000 ticks), so it is a
 // step value: it repeats between visions and changes once per vision. Like
 // dv/sv, never degraded — absent means no campaign. Unknown codes render muted.
 
@@ -1353,7 +1353,7 @@ export function campaignSpend(c) {
 }
 
 // Series for one target across history rows, one value per row (aligned to the
-// chart's labels): the weakest barrier and the best lane ratio. A row without
+// chart's labels): the cheapest line and the best lane ratio. A row without
 // the target or the field is null, so a chart with spanGaps off breaks there
 // instead of bridging an absence.
 export function campaignTrend(rows, target) {

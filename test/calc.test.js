@@ -2338,7 +2338,7 @@ describe("player campaigns (pc)", () => {
         assert.deepEqual(campaigns({}), []);
     });
 
-    test("trend carries the weakest barrier and the best lane ratio, one value per row", () => {
+    test("trend carries the cheapest line and the best lane ratio, one value per row", () => {
         const at = (hits, ln) => ({ pc: [row("W1N1", { wb: [hits, 5, 6], ln })] });
         const rows = [at(900, [["E1S1", "pair", 0.2, null]]), at(900, [["E1S1", "pair", 0.2, null], ["E2S2", "trio", 0.7, null]]),
             at(800, [["E1S1", "pair", 0.3, null], ["E2S2", null, null, "no-seat"]]), at(800, [["E2S2", null, null, "no-seat"]])];
