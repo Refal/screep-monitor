@@ -394,9 +394,10 @@ export const VAULT_FLOOR_HITS = 5_000_000;
 // it) → cell word and its explanation. null when the snapshot predates `sc`.
 export function storageClassInfo(room) {
     if (!room?.sc) return null;
-    const suffix = room.scm === "pin" ? " (pinned)" : room.scm === "config" ? " (config)" : "";
+    const suffix = room.scm === "pin" ? " (pinned)" : room.scm === "config" ? " (config)" : room.scm === "siege" ? " (siege)" : "";
     const why = room.scm === "pin" ? "pinned via console setStorageClass"
         : room.scm === "config" ? "STORAGE_CLASS_BY_SHARD_AND_ROOM override"
+        : room.scm === "siege" ? "auto: safe zone breached, defence insufficient"
         : room.rcl?.l != null && room.rcl.l <= OUTPOST_MAX_RCL ? `RCL ≤ ${OUTPOST_MAX_RCL} — always outpost`
         : `auto: zone ≥ ${fmtHits(VAULT_GRADUATION_HITS)} graduates to vault, < ${fmtHits(VAULT_FLOOR_HITS)} reverts`;
     return { word: room.sc + suffix, why };
