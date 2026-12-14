@@ -40,11 +40,6 @@
  *                       used to dedup by tick and to trigger the once-a-day
  *                       retention sweep
  *
- * The pre-multi-shard root `snapshots` and `meta/latest` are legacy: they are
- * swept through the same pruner (and the root meta deleted) on the day rollover
- * of the default shard's nested latest, at most PRUNE_BATCH × PRUNE_MAX_BATCHES
- * docs a day, until the root collection drains.
- *
  * `ts` for history entries is interpolated, not insertion time: see
  * interpolateTimestamps() for why (otherwise a whole outage's worth of
  * backfilled docs would collapse onto ~one timestamp).
@@ -61,7 +56,7 @@ import { getFirestore, Timestamp } from "firebase-admin/firestore";
 // used below in assignLodFlags) — an unrelated concept from this file's own
 // "bucket" segments (bucketSegmentIds et al.), which are the bot's fixed
 // tick-window history-ring segments.
-import { LOD_BUCKET_MS, RAW_INTERVAL_MS, bucketId, RETENTION_DAYS, DEFAULT_SHARD, SHARDS, shardPaths } from "../public/calc.js";
+import { LOD_BUCKET_MS, RAW_INTERVAL_MS, bucketId, RETENTION_DAYS, SHARDS, shardPaths } from "../public/calc.js";
 
 /** Parses SCREEPS_SEGMENT into a segment id, throwing loudly on anything
  * that isn't a non-negative integer — including an empty string, which
@@ -401,8 +396,8 @@ export function buildSnapshotDoc(entry) {
 // Manual sweep on purpose, not a Firestore TTL policy — TTL needs billing and
 // a dedicated expireAt field (see README "Operations" for the full rationale);
 // these deletes fit easily inside the 20k/day free quota.
-// A db.batch() of 450 snapshot deletes fails with "Transaction too big": every map leaf is auto-indexed, and
-// one commit cannot remove that many index entries. BulkWriter deletes are non-atomic, so no commit limit applies.
+// A db.batch() of 450 snapshot deletes failed with "Transaction too big" while payload maps were auto-indexed, and
+// one commit could not remove that many index entries. BulkWriter deletes are non-atomic, so no commit limit applies.
 export async function pruneOldSnapshots(db, collectionPath) {
     const cutoff = Timestamp.fromMillis(Date.now() - RETENTION_DAYS * 864e5);
     let pruned = 0;
@@ -425,8 +420,7 @@ export async function pruneOldSnapshots(db, collectionPath) {
     return pruned;
 }
 
-/** Collects one shard into its nested collection. Returns whether the UTC day
- * rolled over since the shard's previous stored snapshot (the prune trigger). */
+/** Collects one shard into its nested collection. */
 async function collectShard(db, shard) {
     const log = msg => console.log(`[${shard}] ${msg}`);
     const paths = shardPaths(shard);
@@ -441,7 +435,7 @@ async function collectShard(db, shard) {
     const entries = unseenEntries(payload, latestTick);
     if (entries.length === 0) {
         log(`Tick ${payload.t} already stored — bot idle or slow ticks, skipping.`);
-        return false;
+        return;
     }
 
     const headMs = Date.now();
@@ -477,17 +471,9 @@ async function collectShard(db, shard) {
     // retention sweep on the first run of each UTC day
     const prevDay = latest?.ts?.toDate().toISOString().slice(0, 10);
     const today = new Date().toISOString().slice(0, 10);
-    if (!prevDay || prevDay === today) return false;
+    if (!prevDay || prevDay === today) return;
     const prunedCount = await pruneOldSnapshots(db, paths.snapshots);
     if (prunedCount) log(`Pruned ${prunedCount} snapshots older than ${RETENTION_DAYS} days.`);
-    return true;
-}
-
-// Drains the pre-multi-shard root layout; remove with the root rules once empty.
-async function sweepLegacy(db) {
-    const prunedCount = await pruneOldSnapshots(db, "snapshots");
-    if (prunedCount) console.log(`[legacy] Pruned ${prunedCount} root snapshots older than ${RETENTION_DAYS} days.`);
-    await db.doc("meta/latest").delete();
 }
 
 async function main() {
@@ -495,20 +481,7 @@ async function main() {
     initializeApp({ credential: applicationDefault() });
     const db = getFirestore();
 
-    let rolledOver = false;
-    const exitCode = await runShards(shards, async shard => {
-        const rolled = await collectShard(db, shard);
-        if (shard === DEFAULT_SHARD) rolledOver = rolled;
-    }, shard => collectProblems(db, shard));
-    if (rolledOver) {
-        try {
-            await sweepLegacy(db);
-        } catch (err) {
-            console.error("[legacy] sweep failed:", err);
-            return 1;
-        }
-    }
-    return exitCode;
+    return runShards(shards, shard => collectShard(db, shard), shard => collectProblems(db, shard));
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

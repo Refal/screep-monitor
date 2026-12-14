@@ -333,6 +333,27 @@ describe("firestore.indexes.json", () => {
             assert.ok(found, `missing composite index for ${flag}`);
         }
     });
+
+    const snapshotOverrides = () => JSON.parse(
+        readFileSync(new URL("../firestore.indexes.json", import.meta.url), "utf8"),
+    ).fieldOverrides.filter(o => o.collectionGroup === "snapshots");
+
+    test("every snapshot field except ts and tick is exempt from single-field indexing", () => {
+        const full = {
+            ...entry(100), bmax: 1, rt: [1], ar: [1], pb: [1], ph: [1], pba: 0,
+            dv: [1], sv: [1], pc: [1], rl: [1], rd: [1], dpo: [], tsMs: 1000,
+            ...Object.fromEntries(Object.keys(LOD_BUCKET_MS).map(f => [f, true])),
+        };
+        const exempt = new Set(snapshotOverrides().filter(o => o.indexes.length === 0).map(o => o.fieldPath));
+        for (const field of Object.keys(buildSnapshotDoc(full)).filter(k => k !== "ts" && k !== "tick")) {
+            assert.ok(exempt.has(field), `snapshot field ${field} has no index exemption`);
+        }
+    });
+
+    test("ts and tick keep their single-field indexes", () => {
+        const names = snapshotOverrides().map(o => o.fieldPath);
+        assert.ok(!names.includes("ts") && !names.includes("tick"));
+    });
 });
 
 describe("parseShards", () => {

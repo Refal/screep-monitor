@@ -15,22 +15,11 @@ service cloud.firestore {
           "DrnqzWvainYJ46IEPChDtZ0U9s13"
         ];
     }
-    match /snapshots/{id} {
+    match /shards/{shard}/snapshots/{id} {
       // No client reads a single snapshot by id — only ranged/listed queries
       // from the dashboard, which always carry an explicit limit() (see
       // public/constants.js MAX_HISTORY_DOCS). The cap still bounds the cost
       // of a full-collection scan by a viewer.
-      allow get: if false;
-      allow list: if isViewer() && request.query.limit <= 9000;
-      allow write: if false;
-    }
-    match /meta/{id} {
-      allow read: if isViewer();
-      allow write: if false;
-    }
-    // Multi-shard layout: same rules, one level down. The root rules above
-    // stay until the legacy root collection has drained.
-    match /shards/{shard}/snapshots/{id} {
       allow get: if false;
       allow list: if isViewer() && request.query.limit <= 9000;
       allow write: if false;

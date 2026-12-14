@@ -24,17 +24,15 @@ describe("roomFacts defense economy", () => {
 
 describe("parseArgs", () => {
     test("defaults ticks and limit, derives start from end", () => {
-        assert.deepEqual(parseArgs([TARGET, "--end", "5000"]), { room: TARGET, start: 5000 - DEFAULT_TICKS, end: 5000, limit: DEFAULT_LIMIT, shard: DEFAULT_SHARD, legacy: false });
+        assert.deepEqual(parseArgs([TARGET, "--end", "5000"]), { room: TARGET, start: 5000 - DEFAULT_TICKS, end: 5000, limit: DEFAULT_LIMIT, shard: DEFAULT_SHARD });
     });
     for (const shard of SHARDS) {
         test(`--shard ${shard} is parsed`, () => {
             assert.equal(parseArgs([TARGET, "--end", "5000", "--shard", shard]).shard, shard);
         });
     }
-    test("--legacy is a boolean flag that leaves the shard at its default", () => {
-        const opts = parseArgs([TARGET, "--end", "5000", "--legacy"]);
-        assert.equal(opts.legacy, true);
-        assert.equal(opts.shard, DEFAULT_SHARD);
+    test("--legacy is rejected as an unknown flag", () => {
+        assert.throws(() => parseArgs([TARGET, "--end", "5000", "--legacy"]), /unknown flag --legacy/);
     });
     test("--shard rejects a shard outside SHARDS", () => {
         assert.throws(() => parseArgs([TARGET, "--end", "5000", "--shard", "shard9"]), /--shard must be one of/);
