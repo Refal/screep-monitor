@@ -472,6 +472,10 @@ describe("fmtHits", () => {
 describe("zoneTarget", () => {
     test("resolves the RCL-scaled defender-zone ladder", () => {
         assert.equal(zoneTarget(1), 2000);
+        assert.equal(zoneTarget(4), 30_000);
+        assert.equal(zoneTarget(5), 50_000);
+        assert.equal(zoneTarget(6), 1_000_000);
+        assert.equal(zoneTarget(7), 15_200_000);
         assert.equal(zoneTarget(8), 300_000_000);
     });
     test("falls back to the ladder's default outside RCL 1-8", () => {
