@@ -122,7 +122,7 @@ same first degradation step, so an absent field is read through `hasThreatDetail
 when threat detail survived, "unknown" when it did not. A snapshot from before the bot published
 `rl` also reads "none booked". `mo` is the spawn spend of the route's mineral creeps, shown in the energy table's
 "Mineral /t" column and kept out of Net. A row with `m: 1` and `in` 0 is a pure mineral remote: it goes to its own
-"Mineral remotes" table (crew `mo` and defence `out`, no income, because the ledger books no minerals), and the
+"Mineral remotes" table (crew `mo` and defence `out`, plus `mi`, the minerals delivered home, shown as "Minerals / energy" = `mi / (mo + out)`, null on a row without `mi`), and the
 energy tiles leave it out; its spend counts in the Mineral spend tile. A snapshot without `m` shows every row in the
 energy table. Boost costs are not in the ledger.
 

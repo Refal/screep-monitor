@@ -107,6 +107,17 @@ function mineralRateCell(key, hint) {
     };
 }
 
+function mineralYieldCell(row) {
+    if (row.mineralIn === null && row.mineralOut > 0) {
+        return naCell("measuring", "the ledger still holds buckets written before the bot booked delivered minerals");
+    }
+    if (row.mineralPerEnergy === null) return naCell("—", "no spend, or no delivered amount, to divide");
+    const td = textCell(row.mineralPerEnergy.toFixed(2));
+    td.title = `${fmtInt.format(row.mineralIn)} minerals ÷ ${fmtInt.format(row.out + row.mineralOut)} energy over ${fmtInt.format(row.w)} ticks; `
+        + "reads low early in a mining cycle (spend leads delivery) and high once the first spend has aged out";
+    return td;
+}
+
 function mineralColumns(msPerTick) {
     return [
         { key: "crew", label: "Crew /t",
@@ -115,6 +126,9 @@ function mineralColumns(msPerTick) {
         { key: "defence", label: "Defence /t",
           hint: "energy per tick spent on army creeps that defended this remote; the mineral templates run no energy creeps",
           sort: r => (r.mature ? r.outRate : null), cell: mineralRateCell("outRate", "army spawn cost over the window") },
+        { key: "yield", label: "Minerals / energy",
+          hint: "minerals delivered home per energy spent (crew plus defence); mining beats buying while this × the mineral price exceeds the energy price",
+          sort: r => r.mineralPerEnergy, cell: mineralYieldCell },
         { key: "window", label: "Window", tier: 3,
           hint: "how much game time the spend covers; a route booked for less than a full window is still measuring",
           sort: r => r.w, cell: r => ledgerWindowCell(r, msPerTick) },

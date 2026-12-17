@@ -534,8 +534,8 @@ function demoRl(i, f) {
         rows.push({ h: "E24S48", rm: "E25S48", in: Math.round(w * 6.5), out: Math.round(w * 9.0), ct: Math.round(w * 6), w });
     }
     rows.push(
-        { h: "E23S44", rm: "E24S44", in: 0, out: Math.round(swing * 0.4), mo: Math.round(swing * 3.2), ct: 0, w: swing, m: 1 },
-        { h: "E23S44", rm: "E23S43", in: 0, out: 0, mo: Math.round(Math.min(swing, 1800) * 2.5), ct: 0, w: Math.min(swing, 1800), m: 1 },
+        { h: "E23S44", rm: "E24S44", in: 0, out: Math.round(swing * 0.4), mo: Math.round(swing * 3.2), mi: Math.round(swing * 3.7), ct: 0, w: swing, m: 1 },
+        { h: "E23S44", rm: "E23S43", in: 0, out: 0, mo: Math.round(Math.min(swing, 1800) * 2.5), mi: Math.round(Math.min(swing, 1800) * 1.9), ct: 0, w: Math.min(swing, 1800), m: 1 },
     );
     rows.push({ h: "E30S38", rm: "E31S38", in: 0, out: Math.round(Math.min(swing, 2400) * 5), ct: Math.round(Math.min(swing, 2400) * 2), w: Math.min(swing, 2400) });
     return rows;
