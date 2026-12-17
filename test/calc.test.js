@@ -2187,7 +2187,7 @@ describe("remote ledger", () => {
 
     test("null latest reads unknown, and an empty rl is no rows rather than absent", () => {
         assert.equal(remoteLedgerRows(null).absent, "unknown");
-        assert.deepEqual(remoteLedgerRows({ ...snap([]) }), { rows: [], absent: null });
+        assert.deepEqual(remoteLedgerRows({ ...snap([]) }), { rows: [], mineralRows: [], absent: null });
     });
 
     test("malformed rows are dropped instead of throwing", () => {
@@ -2215,22 +2215,76 @@ describe("remote ledger mineral spend", () => {
         assert.deepEqual(rows.map(r => [r.remote, r.mineralOut, r.mineralOutRate]).sort(), [["A", 6000, 2], ["B", 0, 0]]);
     });
 
-    test("summary sums mineralOutRate over mature rows only", () => {
+    test("summary sums the combined routes' mineral spend over mature rows only", () => {
         const s = remoteLedgerSummary(snap([
             row("Mature1", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS * 2 }),
             row("Mature2", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS }),
             row("Young", LEDGER_MATURE_TICKS - 1, { mo: 1_000_000 }),
         ]));
-        assert.equal(s.mineralOutRate, 3);
+        assert.equal(s.mineralSpendRate, 3);
     });
 
-    test("a mineral-only row has net 0, is never losing and does not move the energy rates", () => {
-        const s = remoteLedgerSummary(snap([row("MineralOnly", LEDGER_MATURE_TICKS, { mo: 50_000 })]));
-        assert.equal(s.rows[0].netRate, 0);
+    test("an m row leaves rows, and a row without m with mo > 0 and in 0 stays in rows", () => {
+        const { rows, mineralRows } = remoteLedgerRows(snap([
+            row("Flagged", LEDGER_MATURE_TICKS, { mo: 5000, m: 1 }),
+            row("Unflagged", LEDGER_MATURE_TICKS, { mo: 5000 }),
+        ]));
+        assert.deepEqual(rows.map(r => r.remote), ["Unflagged"]);
+        assert.deepEqual(mineralRows.map(r => r.remote), ["Flagged"]);
+    });
+
+    test("a mature m row with defence spend is not losing, not in the energy rates and counted in mineralSpendRate", () => {
+        const OUT = 3 * LEDGER_MATURE_TICKS, MO = 2 * LEDGER_MATURE_TICKS;
+        const s = remoteLedgerSummary(snap([row("MineralOnly", LEDGER_MATURE_TICKS, { out: OUT, mo: MO, m: 1 })]));
         assert.deepEqual(s.losing, []);
-        assert.equal(s.netRate, 0);
         assert.equal(s.outRate, 0);
-        assert.equal(s.counted, 1);
+        assert.equal(s.netRate, 0);
+        assert.equal(s.counted, 0);
+        assert.equal(s.routes, 0);
+        assert.equal(s.mineralSpendRate, 5);
+    });
+
+    test("an m row with income stays in rows", () => {
+        const { rows, mineralRows } = remoteLedgerRows(snap([row("Switched", LEDGER_MATURE_TICKS, { in: 1000, mo: 5000, m: 1 })]));
+        assert.deepEqual(rows.map(r => r.remote), ["Switched"]);
+        assert.deepEqual(mineralRows, []);
+    });
+
+    test("mineralRows list mature rows first, then the highest out + mo rate", () => {
+        const W = LEDGER_MATURE_TICKS;
+        const { mineralRows } = remoteLedgerRows(snap([
+            row("YoungHigh", W - 1, { out: 100 * W, mo: 100 * W, m: 1 }),
+            row("MatureLow", W, { mo: W, m: 1 }),
+            row("MatureHigh", W, { out: W, mo: 2 * W, m: 1 }),
+        ]));
+        assert.deepEqual(mineralRows.map(r => r.remote), ["MatureHigh", "MatureLow", "YoungHigh"]);
+    });
+
+    test("the home filter applies to mineralRows", () => {
+        const latest = snap([
+            { ...row("A", LEDGER_MATURE_TICKS, { mo: 1, m: 1 }), h: "W1N1" },
+            { ...row("B", LEDGER_MATURE_TICKS, { mo: 1, m: 1 }), h: "W2N1" },
+        ]);
+        const { rows, mineralRows } = remoteLedgerRows(latest, "W2N1");
+        assert.deepEqual(rows, []);
+        assert.deepEqual(mineralRows.map(r => r.remote), ["B"]);
+    });
+
+    test("energy routes all young with one mature mineral route: nothing counted, mineralSpendRate a number", () => {
+        const s = remoteLedgerSummary(snap([
+            row("YoungEnergy", 100, { out: 500 }),
+            row("MatureMineral", LEDGER_MATURE_TICKS, { mo: 2 * LEDGER_MATURE_TICKS, m: 1 }),
+        ]));
+        assert.equal(s.counted, 0);
+        assert.equal(s.mineralSpendRate, 2);
+    });
+
+    test("mineralSpendRate is null while every row is young and 0 with no rows", () => {
+        assert.equal(remoteLedgerSummary(snap([
+            row("Young", 100, { mo: 500 }),
+            row("YoungMineral", 100, { mo: 500, m: 1 }),
+        ])).mineralSpendRate, null);
+        assert.equal(remoteLedgerSummary(snap([])).mineralSpendRate, 0);
     });
 });
 

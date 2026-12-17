@@ -1,7 +1,7 @@
 // The lazily rendered overview sections registry.
 import { raidSummary, remoteLedgerSummary } from "../calc.js";
 import { latest } from "../state.js";
-import { renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
+import { renderMineralRemoteTable, renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
 import { renderArmyTable, renderArmyTiles } from "./army.js";
 import { renderAttackLog } from "./attacks.js";
 import { renderBoostMatrix, renderLabsTable } from "./boosts.js";
@@ -42,6 +42,7 @@ export const SECTIONS = [
         const raids = raidSummary(latest);
         renderRemoteEconomyTiles(economy, raids);
         renderRemoteEconomyTable(economy);
+        renderMineralRemoteTable(economy);
         renderRaidTable(raids);
     } },
     { id: "attacks",    render: renderAttackLog, history: true },

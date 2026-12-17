@@ -7,8 +7,14 @@ function raidTile(raids) {
     const rooms = `${raids.territoryRooms} room${raids.territoryRooms === 1 ? "" : "s"}`;
     return {
         value: `${fmtRate.format(raids.territoryRate)} /tick`,
-        delta: `${rooms} · campaign scope ${fmtRate.format(raids.campaignRate)} /tick · protect ${fmtRate.format(raids.protectRate)} /tick (also in Spend)`,
+        delta: `${rooms} · campaign scope ${fmtRate.format(raids.campaignRate)} /tick · protect ${fmtRate.format(raids.protectRate)} /tick (also in Spend or Mineral spend)`,
     };
+}
+
+function mineralSpendTile(s) {
+    const text = "spawn cost of mineral creeps, plus defence of mineral-only remotes";
+    if (s.mineralSpendRate === null) return { label: "Mineral spend", value: "—", delta: "still measuring" };
+    return { label: "Mineral spend", value: `${fmtRate.format(s.mineralSpendRate)} /tick`, delta: text };
 }
 
 export function renderRemoteEconomyTiles(s, raids) {
@@ -32,7 +38,7 @@ export function renderRemoteEconomyTiles(s, raids) {
             { label: "Net energy", ...measuring },
             { label: "Income", ...measuring },
             { label: "Spend", ...measuring },
-            { label: "Mineral spend", ...measuring },
+            mineralSpendTile(s),
             { label: "Territory raids", ...raidTile(raids) },
             { label: "Losing remotes", ...measuring },
         ]);
@@ -49,7 +55,7 @@ export function renderRemoteEconomyTiles(s, raids) {
         },
         { label: "Income", value: `${fmtRate.format(s.inRate)} /tick`, delta: "delivered home by remote haulers" },
         { label: "Spend", value: `${fmtRate.format(s.outRate)} /tick`, delta: "spawn cost of remote energy creeps" },
-        { label: "Mineral spend", value: `${fmtRate.format(s.mineralOutRate)} /tick`, delta: "spawn cost of remote mineral creeps" },
+        mineralSpendTile(s),
         { label: "Territory raids", ...raidTile(raids) },
         {
             label: "Losing remotes", value: String(s.losing.length),

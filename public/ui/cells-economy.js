@@ -98,10 +98,41 @@ export function renderRemoteEconomyTable({ rows, absent }) {
         [remoteColumn, homeColumn, ...routeColumns(observedMsPerTick(history))], rows, empty);
 }
 
+function mineralRateCell(key, hint) {
+    return row => {
+        if (!row.mature) return naCell("measuring", `only ${fmtInt.format(row.w)} of ${fmtInt.format(LEDGER_MATURE_TICKS)} ticks are covered`);
+        const td = textCell(fmtRate.format(row[key]));
+        td.title = hint;
+        return td;
+    };
+}
+
+function mineralColumns(msPerTick) {
+    return [
+        { key: "crew", label: "Crew /t",
+          hint: "energy per tick spent spawning this remote's mineral miners, haulers and guards",
+          sort: r => (r.mature ? r.mineralOutRate : null), cell: mineralRateCell("mineralOutRate", "mineral creep spawn cost over the window") },
+        { key: "defence", label: "Defence /t",
+          hint: "energy per tick spent on army creeps that defended this remote; the mineral templates run no energy creeps",
+          sort: r => (r.mature ? r.outRate : null), cell: mineralRateCell("outRate", "army spawn cost over the window") },
+        { key: "window", label: "Window", tier: 3,
+          hint: "how much game time the spend covers; a route booked for less than a full window is still measuring",
+          sort: r => r.w, cell: r => ledgerWindowCell(r, msPerTick) },
+    ];
+}
+
+export function renderMineralRemoteTable({ mineralRows, absent }) {
+    const empty = absent === "unknown"
+        ? { text: "unknown", why: ECONOMY_DEGRADED_TITLE }
+        : { text: "no mineral-only remote booked yet", why: "no mineral-only remote has spent on spawning within the ledger window" };
+    renderTable("mineral-remote-table",
+        [remoteColumn, homeColumn, ...mineralColumns(observedMsPerTick(history))], mineralRows, empty);
+}
+
 const raidColumns = [
     { key: "room", label: "Raided room", primary: true, sort: r => r.room, cell: r => roomLinkCell(r.room) },
     { key: "kind", label: "Kind",
-      hint: "territory = a free room whose rival reservation we raid; protect = one of our remotes (also counted in Spend); campaign = in scope of a siege campaign",
+      hint: "territory = a free room whose rival reservation we raid; protect = one of our remotes (also in Spend or Mineral spend); campaign = in scope of a siege campaign",
       sort: r => r.kind, cell: r => textCell(r.kind) },
     { key: "rate", label: "Spend /t",
       hint: "energy per tick spent spawning raiders for this room over the window",
@@ -123,9 +154,16 @@ export function renderRaidTable({ rows, absent }) {
 // the payload dropped the ledger, so a degraded snapshot doesn't put an
 // "unknown" table on every room, most of which have no remotes.
 export function renderRoomRemoteEconomy(room) {
-    const { rows } = remoteLedgerRows(latest, room);
-    $("room-remote-economy").hidden = rows.length === 0;
-    if (rows.length === 0) return;
-    renderTable("room-remote-economy-table",
-        [remoteColumn, ...routeColumns(observedMsPerTick(history))], rows);
+    const { rows, mineralRows } = remoteLedgerRows(latest, room);
+    $("room-remote-economy").hidden = rows.length === 0 && mineralRows.length === 0;
+    $("room-remote-energy").hidden = rows.length === 0;
+    $("room-remote-mineral").hidden = mineralRows.length === 0;
+    if (rows.length > 0) {
+        renderTable("room-remote-economy-table",
+            [remoteColumn, ...routeColumns(observedMsPerTick(history))], rows);
+    }
+    if (mineralRows.length > 0) {
+        renderTable("room-mineral-remote-table",
+            [remoteColumn, ...mineralColumns(observedMsPerTick(history))], mineralRows);
+    }
 }
