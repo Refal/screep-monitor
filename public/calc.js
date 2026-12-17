@@ -1509,7 +1509,7 @@ export function remoteLedgerRows(latest, home) {
             const creepTicks = Number.isFinite(r.ct) ? r.ct : null;
             const mineralIn = Number.isFinite(r.mi) ? r.mi : null;
             const mineralOnly = r.m === 1 && r.in === 0;
-            const energySpent = r.out + mineralOut;
+            const mineralEnergy = mineralOnly ? r.out + mineralOut : mineralOut;
             return {
                 home: r.h, remote: r.rm, in: r.in, out: r.out, w: r.w,
                 inRate, outRate, netRate,
@@ -1520,7 +1520,8 @@ export function remoteLedgerRows(latest, home) {
                 mature: r.w >= LEDGER_MATURE_TICKS,
                 mineralOnly,
                 mineralIn,
-                mineralPerEnergy: mineralIn !== null && mineralOnly && energySpent > 0 ? mineralIn / energySpent : null,
+                mineralEnergy,
+                mineralPerEnergy: mineralIn !== null && mineralEnergy > 0 ? mineralIn / mineralEnergy : null,
             };
         });
     const rows = all.filter(r => !r.mineralOnly);

@@ -2256,12 +2256,26 @@ describe("remote ledger mineral spend", () => {
         ["mi 0 is a real zero", { out: 400, mo: 600, mi: 0, m: 1 }, 0],
         ["energy 0", { out: 0, mo: 0, mi: 50, m: 1 }, null],
         ["young mineral-only row", { out: 400, mo: 600, mi: 500, m: 1, young: true }, 0.5],
-        ["combined row", { out: 400, mo: 600, mi: 500 }, null],
+        ["combined row", { out: 400, mo: 600, mi: 500 }, 500 / 600],
+        ["combined row, mi absent", { out: 400, mo: 600 }, null],
+        ["combined row, mi 0", { out: 400, mo: 600, mi: 0 }, 0],
+        ["energy-only row", { out: 400 }, null],
+        ["m row with income", { in: 1000, out: 400, mo: 600, mi: 500, m: 1 }, 500 / 600],
     ].forEach(([name, { young, ...extra }, expected]) => {
         test(`mineralPerEnergy: ${name}`, () => {
             const w = young ? 100 : LEDGER_MATURE_TICKS;
             const { rows, mineralRows } = remoteLedgerRows(snap([row("R", w, extra)]));
             assert.equal([...rows, ...mineralRows][0].mineralPerEnergy, expected);
+        });
+    });
+
+    [
+        ["combined row", { in: 1000, out: 400, mo: 600, mi: 500 }, 600],
+        ["mineral-only row", { out: 400, mo: 600, mi: 500, m: 1 }, 1000],
+    ].forEach(([name, extra, expected]) => {
+        test(`mineralEnergy: ${name}`, () => {
+            const { rows, mineralRows } = remoteLedgerRows(snap([row("R", LEDGER_MATURE_TICKS, extra)]));
+            assert.equal([...rows, ...mineralRows][0].mineralEnergy, expected);
         });
     });
 

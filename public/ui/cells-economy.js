@@ -75,6 +75,9 @@ function routeColumns(msPerTick) {
         { key: "mineralOut", label: "Mineral /t",
           hint: "energy per tick spent spawning this remote's mineral miners, haulers and guards; not part of Net, because its income is minerals",
           sort: r => r.mineralOutRate, cell: r => textCell(fmtRate.format(r.mineralOutRate)) },
+        { key: "yield", label: "Minerals / energy", tier: 3,
+          hint: "minerals delivered home per energy spent on mineral creeps; the energy crew and its defence are not counted. Mining beats buying while this × the mineral price exceeds the energy price",
+          sort: r => r.mineralPerEnergy, cell: mineralYieldCell },
         { key: "net", label: "Net /t",
           hint: "in minus out. “measuring” = the route has not been booked for a full window yet, so a negative number is not a verdict",
           sort: r => (r.mature ? r.netRate : null), cell: economyNetCell },   // "measuring" is no verdict
@@ -111,9 +114,10 @@ function mineralYieldCell(row) {
     if (row.mineralIn === null && row.mineralOut > 0) {
         return naCell("measuring", "the ledger still holds buckets written before the bot booked delivered minerals");
     }
+    if (row.mineralOut === 0 && row.mineralIn === null) return naCell("—", "no mineral crew on this route");
     if (row.mineralPerEnergy === null) return naCell("—", "no spend, or no delivered amount, to divide");
     const td = textCell(row.mineralPerEnergy.toFixed(2));
-    td.title = `${fmtInt.format(row.mineralIn)} minerals ÷ ${fmtInt.format(row.out + row.mineralOut)} energy over ${fmtInt.format(row.w)} ticks; `
+    td.title = `${fmtInt.format(row.mineralIn)} minerals ÷ ${fmtInt.format(row.mineralEnergy)} energy over ${fmtInt.format(row.w)} ticks; `
         + "reads low early in a mining cycle (spend leads delivery) and high once the first spend has aged out";
     return td;
 }

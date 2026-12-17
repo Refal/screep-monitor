@@ -525,7 +525,7 @@ function demoPc(i, n) {
 function demoRl(i, f) {
     const swing = 12000 - (i * 97) % 1500;
     const rows = [
-        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), ct: Math.round(swing * 5), w: swing },
+        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), mo: Math.round(swing * 1.2), mi: Math.round(swing * 1.5), ct: Math.round(swing * 5), w: swing },
         { h: "E18S59", rm: "E19S59", in: Math.round(swing * 5.4), out: Math.round(swing * 7.9), ct: Math.round(swing * 3), w: swing },
         { h: "E21S41", rm: "E22S41", in: Math.round(swing * 17.8), out: Math.round(swing * 4.6), ct: Math.round(swing * 11), w: swing },
     ];
