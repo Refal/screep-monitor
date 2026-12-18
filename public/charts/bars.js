@@ -1,6 +1,7 @@
 // Horizontal bar-chart renderer and the roles chart.
 import { $, cssVar } from "../dom.js";
 import { charts, latest } from "../state.js";
+import { shortfallClass } from "../ui/cells-defense.js";
 import { baseOptions } from "./core.js";
 
 // Shared horizontal-bar recipe for "current vs desired"-style charts — roles,
@@ -33,7 +34,20 @@ export function renderBarRows(key, canvasId, labels, datasets, { rowHeight = 34,
     card.style.height = `${Math.max(minHeight, labels.length * rowHeight + 60)}px`;
 }
 
+// Same numbers as the Rooms table's Creeps and Queue cells.
+function renderRolesSummary(r) {
+    const el = $("roles-summary");
+    if (!r?.roles) { el.textContent = "Total unknown"; return; }
+    const cur = r.roles.reduce((a, x) => a + x.c, 0);
+    const des = r.roles.reduce((a, x) => a + x.d, 0);
+    const total = document.createElement("span");
+    total.textContent = `${cur} / ${des}`;
+    total.className = shortfallClass(cur, des);
+    el.replaceChildren("Total ", total, ` \u00b7 Queue ${r.q ?? "\u2014"}`);
+}
+
 export function renderRolesChart(room) {
+    renderRolesSummary(latest.rooms[room]);
     const roles = latest.rooms[room]?.roles ?? [];
     const labels = roles.map(x => x.rm ? `${x.r} → ${x.rm}` : x.r);
     renderBarRows("roles", "c-roles", labels, [

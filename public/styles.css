@@ -206,6 +206,9 @@ h2 { font-size: 15px; margin: 24px 0 10px; color: var(--text-secondary); font-we
 .cell-note { font-size: 12px; color: var(--text-muted); }
 .sub-head { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
 .card .plot { position: relative; height: 220px; }
+.card-stats { margin: 0 0 8px; font-size: 13px; color: var(--text-primary); }
+.card-stats .critical { color: var(--status-critical); font-weight: 600; }
+.card-stats .short    { color: var(--status-warning); }
 
 /* ---------- tables: two modes ----------
    Base (phone) is a stacked card per row: the room name is the card title and
