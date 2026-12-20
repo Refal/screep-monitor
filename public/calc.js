@@ -1189,7 +1189,9 @@ export function siegeVerdictFor(latest, home, room) {
 // life; target: [seat x, seat y, primary hits|null]. Old rows have only the first 4.
 // `nf` { h, b, l0, l1, o, t } is a tracked nuke flight (home, budget, line hits at
 // launch and now, opens 1|0, ticks to land); `cp` { n?, s? } the last nuke and
-// squad credits per hit. A campaign ends only as `oc` unclaimed |
+// squad credits per hit. `nc` { l?, r?, s } is the node cut while it is on: l 1 connected | 0 cut (absent
+// without a terminal room), r [room, reason] the room that blocks the cut, s [room, striker 1|0, ticks until
+// the node is active | null][]. A campaign ends only as `oc` unclaimed |
 // owner-changed. `wb` (cheapest line to a spawn or tower) is known only at a vision (~every 1000 ticks), so it is a
 // step value: it repeats between visions and changes once per vision. Like
 // dv/sv, never degraded — absent means no campaign. Unknown codes render muted.
@@ -1294,6 +1296,32 @@ export function campaignNukeDecision(c) {
     return { flight, nukePerHit, squadPerHit, winner };
 }
 
+export const NODE_CUT_REFUSAL = {
+    held:             { word: "held", tone: "short", explain: "a side room is owned or reserved by another player, so no striker goes there" },
+    "own-room":       { word: "own room", tone: "short", explain: "a side room is one of ours" },
+    towers:           { word: "towers", tone: "short", explain: "a side room has an energised tower" },
+    "source-keeper":  { word: "source keeper", tone: "short", explain: "a side room is a source-keeper room" },
+    "relay-cover":    { word: "relay cover", tone: "short", explain: "the cut would isolate one of our own terminal rooms" },
+};
+
+// The node cut of a campaign as { link, refusal, rooms }, or null while the cut is off.
+// link is true connected, false cut, null unknown (no terminal room).
+export function campaignNodeCut(c) {
+    const nc = c.nc ?? null;
+    if (!nc) return null;
+    const refusal = Array.isArray(nc.r) ? { room: nc.r[0], ...verdictInfo(NODE_CUT_REFUSAL, nc.r[1]) } : null;
+    const rooms = (nc.s ?? []).map(([room, striker, activeIn]) => ({
+        room, striker: striker === 1, activeIn: Number.isFinite(activeIn) ? activeIn : null,
+    }));
+    return { link: nc.l == null ? null : nc.l === 1, refusal, rooms };
+}
+
+// fmtTicks formats a tick count; the section passes ui/format's ticksText.
+export function nodeCutRoomText(room, fmtTicks) {
+    const down = room.activeIn == null ? null : `node down for ${fmtTicks(room.activeIn)}`;
+    return room.striker ? ["striker", down].filter(Boolean).join(" · ") : down ?? "no striker";
+}
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 // One plain sentence of what the bot is doing to the campaign, with a tone: how
@@ -1384,7 +1412,7 @@ export function campaignTargets(rows, latest) {
 // operation, so no active army is ever hidden from the army view.
 // A record is shared by squads of several kinds, so operations split a route per
 // kind word, read from the squad's own `k` (the record `kind` for an old payload).
-const KIND_WORD_BY_SQUAD_KIND = { defense: "defense", manual: "manual", denial: "denial" };
+const KIND_WORD_BY_SQUAD_KIND = { defense: "defense", manual: "manual", denial: "denial", playerSiegeNode: "node strike" };
 
 function squadKindWord(route, sq) {
     return KIND_WORD_BY_SQUAD_KIND[sq.k ?? route.kind ?? "defense"] ?? "siege";

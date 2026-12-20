@@ -19,7 +19,7 @@ import {
     DEFENSE_VERDICT, SIEGE_VERDICT, DEFENSE_SKIP, defenseSkipInfo, defenseVerdictFor, remoteResponse, siegeVerdictFor, worstTone,
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignController, campaignSpend, campaignNow,
-    laneDecisionText, laneMeasuredText, laneTargetText, campaignNukeDecision,
+    laneDecisionText, laneMeasuredText, laneTargetText, campaignNukeDecision, campaignNodeCut, nodeCutRoomText,
     remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
@@ -2535,6 +2535,45 @@ describe("player campaigns (pc)", () => {
             assert.deepEqual(campaignNukeDecision(row("W1N1", { nf: { ...NF, o: 0 } })).flight.opens, false);
             assert.equal(campaignNukeDecision(row("W1N1")), null);
         });
+    });
+
+    describe("campaignNodeCut", () => {
+        const SIDES = [["W2N1", 1, 500], ["W0N1", 0, null]];
+        test("is null without nc", () => {
+            assert.equal(campaignNodeCut(row("W1N1")), null);
+        });
+        test("link: connected, cut and unknown", () => {
+            assert.equal(campaignNodeCut(row("W1N1", { nc: { l: 1, s: [] } })).link, true);
+            assert.equal(campaignNodeCut(row("W1N1", { nc: { l: 0, s: [] } })).link, false);
+            assert.equal(campaignNodeCut(row("W1N1", { nc: { s: [] } })).link, null);
+        });
+        test("refusal word and explain; an unknown code renders raw", () => {
+            const known = campaignNodeCut(row("W1N1", { nc: { r: ["W2N1", "towers"], s: [] } })).refusal;
+            assert.deepEqual([known.room, known.word], ["W2N1", "towers"]);
+            assert.ok(known.explain.length > 0);
+            const unknown = campaignNodeCut(row("W1N1", { nc: { r: ["W2N1", "mystery"], s: [] } })).refusal;
+            assert.deepEqual([unknown.word, unknown.tone], ["mystery", "na"]);
+            assert.equal(campaignNodeCut(row("W1N1", { nc: { s: [] } })).refusal, null);
+        });
+        test("rooms carry striker flag and ticks until active", () => {
+            assert.deepEqual(campaignNodeCut(row("W1N1", { nc: { s: SIDES } })).rooms, [
+                { room: "W2N1", striker: true, activeIn: 500 }, { room: "W0N1", striker: false, activeIn: null },
+            ]);
+        });
+        for (const { name, room, text } of [
+            { name: "striker and node down", room: { striker: true, activeIn: 500 }, text: "striker · node down for <500>" },
+            { name: "node down only", room: { striker: false, activeIn: 300 }, text: "node down for <300>" },
+            { name: "striker only", room: { striker: true, activeIn: null }, text: "striker" },
+            { name: "nothing", room: { striker: false, activeIn: null }, text: "no striker" },
+        ]) {
+            test(`room text: ${name}`, () => assert.equal(nodeCutRoomText(room, t => `<${t}>`), text));
+        }
+    });
+
+    test("armyOperations names a playerSiegeNode squad a node strike, not a siege", () => {
+        const l = { rooms: {}, ar: [{ home: "W1N1", target: "W2N1", kind: "offense", sq: [sq({ id: 1, k: "playerSiegeNode" })] }] };
+        const ops = armyOperations(l);
+        assert.deepEqual(ops.map(o => o.kind), ["node strike"]);
     });
 
     test("ring and safe mode: missing optional fields give null", () => {

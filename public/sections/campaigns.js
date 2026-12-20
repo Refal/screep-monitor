@@ -1,6 +1,6 @@
 // Player campaigns section (pc). Stronghold sieges are the Army section's.
 import {
-    campaignController, campaignLanes, campaignNow, campaignNukeDecision, laneDecisionText, laneMeasuredText, laneTargetText, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
+    campaignController, campaignLanes, campaignNodeCut, campaignNow, campaignNukeDecision, nodeCutRoomText, laneDecisionText, laneMeasuredText, laneTargetText, campaignRing, campaignSafeModeText, campaignSpend, campaignTargets, campaignTrend, campaigns, compact,
 } from "../calc.js";
 import { lineDataset, renderLine } from "../charts/core.js";
 import { $, cssVar, fmtInt } from "../dom.js";
@@ -71,6 +71,31 @@ function nukeDecisionCell(c) {
         const el = document.createElement("div");
         el.className = "cell-note";
         el.textContent = text;
+        td.append(el);
+    }
+    return td;
+}
+
+function nodeCutCell(c) {
+    const cut = campaignNodeCut(c);
+    if (!cut) return naCell("off", "the node cut is switched off for this campaign (siegeNodeCut in the console)");
+    const td = document.createElement("td");
+    td.title = "the node cut fields a boosted striker into each side room of the target so its terminal loses its terminal-node link";
+    const link = cut.link == null ? "link unknown" : cut.link ? "target connected" : "target cut off";
+    const head = document.createElement("div");
+    head.textContent = `on · ${link}`;
+    td.append(head);
+    if (cut.refusal) {
+        const el = document.createElement("div");
+        el.className = "cell-note";
+        el.append(`${cut.refusal.room} · `, makeBadge(cssVar(TONE_COLOR[cut.refusal.tone] ?? TONE_COLOR.na), `refused: ${cut.refusal.word}`));
+        el.title = cut.refusal.explain;
+        td.append(el);
+    }
+    for (const room of cut.rooms) {
+        const el = document.createElement("div");
+        el.className = "cell-note";
+        el.textContent = `${room.room}: ${nodeCutRoomText(room, ticksText)}`;
         td.append(el);
     }
     return td;
@@ -174,6 +199,7 @@ const CAMPAIGN_COLUMNS = [
     { key: "now", label: "Now", hint: "what the bot is doing to this campaign right now", cell: nowCell },
     { key: "lanes", label: "Lanes", hint: "one lane per home: its squad, what decided pair or trio, pause, measured net and target", cell: lanesCell },
     { key: "nuke", label: "Nuke vs squad", hint: "the fired salvo and the last credits-per-hit comparison of the nuke against the squad", cell: nukeDecisionCell },
+    { key: "nodeCut", label: "Node cut", hint: "whether the node cut is on, whether the target's terminal is still connected, the room that blocks the cut and per side room the striker and when the node is active again", cell: nodeCutCell },
     { key: "ring", label: "Ring", tier: 3, cell: ringCell },
     { key: "weakest", label: "Cheapest line", hint: `hits summed over every line from outside to the nearest spawn or tower, at its first barrier; equals the weakest cover rampart once the ring is open — ${VISION_NOTE}`, sort: c => c.wb?.[0], cell: weakestBarrierCell },
     { key: "energy", label: "Target energy", hint: `owner energy in spawns, extensions, storage, terminal, links and containers at the last vision; a reading taken with an armed creep in the room is marked and not trusted by the bot — ${VISION_NOTE}`, sort: c => c.te, cell: targetEnergyCell },

@@ -490,6 +490,7 @@ function demoPc(i, n) {
             ],
             nf: { h: "E24S48", b: 807400, l0: 34300000, l1: 32500000 - vision * 100000, o: 1, t: Math.max(0, 1200 - i * 10) },
             cp: { n: 120, s: 300 },
+            nc: { l: 1, r: ["E33S30", "towers"], s: [["E32S31", 1, null], ["E34S31", 0, 400], ["E33S30", 0, null], ["E33S32", 1, 150]] },
             sp: { wv: { e: 41000 + vision * 2000, c: { XGHO2: 240 } }, dn: 7800 + vision * 450 },
         },
         {

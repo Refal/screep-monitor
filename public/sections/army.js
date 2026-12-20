@@ -17,6 +17,7 @@ const VERDICT_ABSENT_WHY = "the planners only decide remotes a home plans and si
 function verdictBadgeCell(op) {
     if (!op.verdict) {
         if (op.kind === "manual") return naCell("manual", "launched by hand from the console — no planner verdict applies");
+        if (op.kind === "node strike") return naCell("node cut", "fielded by a player campaign's node cut — see Player campaigns");
         if (op.kind === "denial") return naCell("no verdict", "denial raids are planned from the denial ledger — no planner verdict applies");
         return naCell("no cached verdict", VERDICT_ABSENT_WHY);
     }
