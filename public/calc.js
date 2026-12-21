@@ -1297,10 +1297,8 @@ export function campaignNukeDecision(c) {
 }
 
 export const NODE_CUT_REFUSAL = {
-    held:             { word: "held", tone: "short", explain: "a side room is owned or reserved by another player, so no striker goes there" },
-    "own-room":       { word: "own room", tone: "short", explain: "a side room is one of ours" },
+    held:             { word: "held", tone: "short", explain: "a side room is owned by another player, so no striker goes there" },
     towers:           { word: "towers", tone: "short", explain: "a side room has an energised tower" },
-    "source-keeper":  { word: "source keeper", tone: "short", explain: "a side room is a source-keeper room" },
     "relay-cover":    { word: "relay cover", tone: "short", explain: "the cut would isolate one of our own terminal rooms" },
 };
 
