@@ -1,5 +1,9 @@
 // Remote economy section.
+import { opRows } from "../calc.js";
+import { latest } from "../state.js";
 import { fmtRate, fmtSignedRate } from "../ui/cells-economy.js";
+import { mineralOpColumns } from "../ui/cells-ops.js";
+import { renderTable } from "../ui/table.js";
 import { renderTileRow } from "../ui/tiles.js";
 
 function raidTile(raids) {
@@ -7,14 +11,8 @@ function raidTile(raids) {
     const rooms = `${raids.territoryRooms} room${raids.territoryRooms === 1 ? "" : "s"}`;
     return {
         value: `${fmtRate.format(raids.territoryRate)} /tick`,
-        delta: `${rooms} · campaign scope ${fmtRate.format(raids.campaignRate)} /tick · protect ${fmtRate.format(raids.protectRate)} /tick (also in Spend or Mineral spend)`,
+        delta: `${rooms} · campaign scope ${fmtRate.format(raids.campaignRate)} /tick · protect ${fmtRate.format(raids.protectRate)} /tick (also in Spend)`,
     };
-}
-
-function mineralSpendTile(s) {
-    const text = "spawn cost of mineral creeps, plus defence of mineral-only remotes";
-    if (s.mineralSpendRate === null) return { label: "Mineral spend", value: "—", delta: "still measuring" };
-    return { label: "Mineral spend", value: `${fmtRate.format(s.mineralSpendRate)} /tick`, delta: text };
 }
 
 export function renderRemoteEconomyTiles(s, raids) {
@@ -24,7 +22,6 @@ export function renderRemoteEconomyTiles(s, raids) {
             { label: "Net energy", ...dropped },
             { label: "Income", ...dropped },
             { label: "Spend", ...dropped },
-            { label: "Mineral spend", ...dropped },
             { label: "Territory raids", ...dropped },
             { label: "Losing remotes", ...dropped },
         ]);
@@ -38,7 +35,6 @@ export function renderRemoteEconomyTiles(s, raids) {
             { label: "Net energy", ...measuring },
             { label: "Income", ...measuring },
             { label: "Spend", ...measuring },
-            mineralSpendTile(s),
             { label: "Territory raids", ...raidTile(raids) },
             { label: "Losing remotes", ...measuring },
         ]);
@@ -55,7 +51,6 @@ export function renderRemoteEconomyTiles(s, raids) {
         },
         { label: "Income", value: `${fmtRate.format(s.inRate)} /tick`, delta: "delivered home by remote haulers" },
         { label: "Spend", value: `${fmtRate.format(s.outRate)} /tick`, delta: "spawn cost of remote energy creeps" },
-        mineralSpendTile(s),
         { label: "Territory raids", ...raidTile(raids) },
         {
             label: "Losing remotes", value: String(s.losing.length),
@@ -63,4 +58,9 @@ export function renderRemoteEconomyTiles(s, raids) {
             tone: s.losing.length ? "short" : undefined,
         },
     ]);
+}
+
+export function renderMineralOpsTable() {
+    renderTable("mineral-ops-table", mineralOpColumns(), opRows(latest, "mineral"),
+        { text: "no mineral op logged yet", why: "no mineral miner, hauler or guard has spawned since the bot began logging mineral ops" });
 }

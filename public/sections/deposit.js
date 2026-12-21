@@ -13,6 +13,8 @@ import { renderTileRow } from "../ui/tiles.js";
 const DEPOSIT_OP_COLUMNS = opColumns({
     inLabel: "Deposits in", unit: "deposit units", noun: "deposit units (per type)", withBoosts: false,
     none: "no deposit delivered home yet",
+    targetHint: "the op\'s target room, a highway room",
+    endHint: "tick the op closed (no creep left and no plan record)",
 });
 
 export function renderDepositTiles() {

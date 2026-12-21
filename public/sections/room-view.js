@@ -2,18 +2,30 @@
 import {
     armyRoutesForHome, compact, defenderSummary, excludeRoutedGuards, fmtDuration, fmtHits, incomingNukes,
     isCriticalZone, levelEta, netTowerDps, NUKER_COOLDOWN, NUKER_ENERGY_CAPACITY, NUKER_GHODIUM_CAPACITY,
-    observedMsPerTick, pct, roomPosture, stockRate, storageClassInfo, zoneTarget,
+    observedMsPerTick, opRows, pct, roomPosture, stockRate, storageClassInfo, zoneTarget,
 } from "../calc.js";
 import { renderBarRows, renderRolesChart } from "../charts/bars.js";
 import { lineDataset, netRateDatasets, rateDatasets, renderLine } from "../charts/core.js";
 import { $, cssVar, fmtInt } from "../dom.js";
 import { charts, history, latest, route, selectedRoom } from "../state.js";
 import { DEGRADED_TITLE, pluralCount, SC_ABSENT_WHY, ZONE_ABSENT } from "../ui/cells-defense.js";
-import { renderRoomRemoteEconomy } from "../ui/cells-economy.js";
+import { renderRoomRemoteEnergy } from "../ui/cells-economy.js";
 import { labStatusWord, labTone, renderBoostGrid } from "../ui/cells-labs.js";
 import { nukeEta, nukerStatus } from "../ui/cells-nuker.js";
+import { mineralOpColumns } from "../ui/cells-ops.js";
 import { screepsRoomLink } from "../ui/links.js";
+import { renderTable } from "../ui/table.js";
 import { renderTileRow, zoneGrowthTile } from "../ui/tiles.js";
+
+// The selected room's remotes: energy routes from the ledger, then the mineral
+// ops this room ran as home; the block hides when it has neither.
+function renderRoomRemoteEconomy(room) {
+    const hasEnergy = renderRoomRemoteEnergy(room);
+    const mineralOps = opRows(latest, "mineral").filter(r => r.home === room);
+    $("room-remote-mineral").hidden = mineralOps.length === 0;
+    $("room-remote-economy").hidden = !hasEnergy && mineralOps.length === 0;
+    if (mineralOps.length > 0) renderTable("room-mineral-ops-table", mineralOpColumns(), mineralOps);
+}
 
 // Stat strip for the selected room's controller: level, progress and upgrade
 // ETA (with its throughput) to the next level — the per-room analogue of the GCL

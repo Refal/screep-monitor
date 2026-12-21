@@ -526,7 +526,7 @@ function demoPc(i, n) {
 function demoRl(i, f) {
     const swing = 12000 - (i * 97) % 1500;
     const rows = [
-        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), mo: Math.round(swing * 1.2), mi: Math.round(swing * 1.5), ct: Math.round(swing * 5), w: swing },
+        { h: "E15S57", rm: "E16S57", in: Math.round(swing * 14.2), out: Math.round(swing * 3.1), ct: Math.round(swing * 5), w: swing },
         { h: "E18S59", rm: "E19S59", in: Math.round(swing * 5.4), out: Math.round(swing * 7.9), ct: Math.round(swing * 3), w: swing },
         { h: "E21S41", rm: "E22S41", in: Math.round(swing * 17.8), out: Math.round(swing * 4.6), ct: Math.round(swing * 11), w: swing },
     ];
@@ -534,10 +534,6 @@ function demoRl(i, f) {
         const w = Math.min(12000, Math.round((f - 0.25) * 16000));
         rows.push({ h: "E24S48", rm: "E25S48", in: Math.round(w * 6.5), out: Math.round(w * 9.0), ct: Math.round(w * 6), w });
     }
-    rows.push(
-        { h: "E23S44", rm: "E24S44", in: 0, out: Math.round(swing * 0.4), mo: Math.round(swing * 3.2), mi: Math.round(swing * 3.7), ct: 0, w: swing, m: 1 },
-        { h: "E23S44", rm: "E23S43", in: 0, out: 0, mo: Math.round(Math.min(swing, 1800) * 2.5), mi: Math.round(Math.min(swing, 1800) * 1.9), ct: 0, w: Math.min(swing, 1800), m: 1 },
-    );
     rows.push({ h: "E30S38", rm: "E31S38", in: 0, out: Math.round(Math.min(swing, 2400) * 5), ct: Math.round(Math.min(swing, 2400) * 2), w: Math.min(swing, 2400) });
     return rows;
 }
@@ -584,6 +580,9 @@ function demoOps(tick) {
         { k: "deposit", h: "E21S41", rm: "E20S40", s: tick - 2400, en: 10400, g: { silicon: 1800, mist: 450 } },
         { k: "deposit", h: "E21S49", rm: "E20S50", s: tick - 600, en: 3200, g: {} },
         { k: "power", h: "E18S59", rm: "E20N10", s: tick - 500, en: 6100, g: {}, c: { XUH2O: 300 } },
+        { k: "mineral", h: "E23S44", rm: "E24S44", s: tick - 8200, e: tick - 2600, en: 5200, g: { H: 4100 } },
+        { k: "mineral", h: "E23S44", rm: "E24S44", s: tick - 1400, en: 2300, g: { H: 900 } },
+        { k: "mineral", h: "E23S44", rm: "E23S43", s: tick - 1100, en: 3100, g: { O: 1400 } },
     ];
 }
 

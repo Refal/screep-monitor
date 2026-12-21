@@ -1,7 +1,7 @@
 // The lazily rendered overview sections registry.
 import { raidSummary, remoteLedgerSummary } from "../calc.js";
 import { latest } from "../state.js";
-import { renderMineralRemoteTable, renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
+import { renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
 import { renderArmyTable, renderArmyTiles } from "./army.js";
 import { renderAttackLog } from "./attacks.js";
 import { renderBoostMatrix, renderLabsTable } from "./boosts.js";
@@ -10,7 +10,7 @@ import { renderDefenseTable, renderDefenseTiles } from "./defense.js";
 import { renderDepositOpsTable, renderDepositTiles } from "./deposit.js";
 import { renderEmpireCharts } from "./overview.js";
 import { renderPowerFleetTable, renderPowerOpsTable, renderPowerTiles } from "./power.js";
-import { renderRemoteEconomyTiles } from "./remote-economy.js";
+import { renderMineralOpsTable, renderRemoteEconomyTiles } from "./remote-economy.js";
 import { renderCorridorLog, renderRemoteLog, renderRemoteTable, renderRemoteTiles } from "./remote.js";
 import { renderProblems } from "./problems.js";
 import { renderRoomsTable } from "./rooms.js";
@@ -42,7 +42,7 @@ export const SECTIONS = [
         const raids = raidSummary(latest);
         renderRemoteEconomyTiles(economy, raids);
         renderRemoteEconomyTable(economy);
-        renderMineralRemoteTable(economy);
+        renderMineralOpsTable();
         renderRaidTable(raids);
     } },
     { id: "attacks",    render: renderAttackLog, history: true },

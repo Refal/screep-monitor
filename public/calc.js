@@ -1518,14 +1518,13 @@ export const LEDGER_MATURE_TICKS = 10_500;
 // `rt`/`ar`, so an absent field needs hasThreatDetail to be readable.
 // With `home`, only that colony's routes (the room view), filtered before the
 // sort so a room render doesn't sort the whole empire's ledger.
-// `m: 1` marks a route mined for its mineral only; with `in` 0 it goes to
-// `mineralRows`, so the energy rows hold only remotes that mine energy.
+// Old snapshots may carry `mo`/`mi`/`m`; they are ignored, every row is an energy row.
 // `creepTicks` (`ct`): creep lifetimes the bot booked at spawn over the same
-// window as in/out, so `netPerCreep` is energy per creep-tick; null while the
-// ring still holds buckets written before the bot booked them.
+// window as in/out, so `netPerCreep` is energy per creep-tick; null on a snapshot
+// that predates the column.
 export function remoteLedgerRows(latest, home) {
-    if (!latest?.rl) return { rows: [], mineralRows: [], absent: hasThreatDetail(latest ?? {}) ? "none" : "unknown" };
-    const all = latest.rl
+    if (!latest?.rl) return { rows: [], absent: hasThreatDetail(latest ?? {}) ? "none" : "unknown" };
+    const rows = latest.rl
         .filter(r => typeof r?.h === "string" && typeof r.rm === "string"
             && Number.isFinite(r.in) && Number.isFinite(r.out) && Number.isFinite(r.w)
             && (home === undefined || r.h === home))
@@ -1533,61 +1532,39 @@ export function remoteLedgerRows(latest, home) {
             const inRate = r.w > 0 ? r.in / r.w : 0;
             const outRate = r.w > 0 ? r.out / r.w : 0;
             const netRate = inRate - outRate;
-            const mineralOut = Number.isFinite(r.mo) ? r.mo : 0;
             const creepTicks = Number.isFinite(r.ct) ? r.ct : null;
-            const mineralIn = Number.isFinite(r.mi) ? r.mi : null;
-            const mineralOnly = r.m === 1 && r.in === 0;
-            const mineralEnergy = mineralOnly ? r.out + mineralOut : mineralOut;
             return {
                 home: r.h, remote: r.rm, in: r.in, out: r.out, w: r.w,
                 inRate, outRate, netRate,
-                mineralOut, mineralOutRate: r.w > 0 ? mineralOut / r.w : 0,
                 creepTicks,
                 avgCreeps: creepTicks !== null && r.w > 0 ? creepTicks / r.w : null,
                 netPerCreep: creepTicks > 0 ? (r.in - r.out) / creepTicks : null,
                 mature: r.w >= LEDGER_MATURE_TICKS,
-                mineralOnly,
-                mineralIn,
-                mineralEnergy,
-                mineralPerEnergy: mineralIn !== null && mineralEnergy > 0 ? mineralIn / mineralEnergy : null,
             };
         });
-    const rows = all.filter(r => !r.mineralOnly);
-    const mineralRows = all.filter(r => r.mineralOnly);
-    mineralRows.sort((a, b) => b.mature - a.mature
-        || (b.outRate + b.mineralOutRate) - (a.outRate + a.mineralOutRate)
-        || cmpRoom(a.remote, b.remote) || cmpRoom(a.home, b.home));
     // Verdict-grade rows first, worst net first; young rows last, oldest first.
     rows.sort((a, b) => b.mature - a.mature
         || (a.mature ? a.netRate - b.netRate : b.w - a.w)
         || cmpRoom(a.remote, b.remote) || cmpRoom(a.home, b.home));
-    return { rows, mineralRows, absent: null };
+    return { rows, absent: null };
 }
 
 // Aggregates cover mature rows only: a lump spawn cost over a tiny window is
 // exactly the noise the maturity cutoff exists to keep out of a headline
 // number. Rates are summed, not raw energy, because rows cover different windows.
 export function remoteLedgerSummary(latest) {
-    const { rows, mineralRows, absent } = remoteLedgerRows(latest);
+    const { rows, absent } = remoteLedgerRows(latest);
     const mature = rows.filter(r => r.mature);
-    const matureMineral = mineralRows.filter(r => r.mature);
-    const booked = rows.length + mineralRows.length > 0;
-    const mineralSpendRate = booked && mature.length + matureMineral.length === 0
-        ? null
-        : mature.reduce((a, r) => a + r.mineralOutRate, 0)
-            + matureMineral.reduce((a, r) => a + r.outRate + r.mineralOutRate, 0);
     const sum = key => mature.reduce((a, r) => a + r[key], 0);
     const inRate = sum("inRate");
     const outRate = sum("outRate");
     return {
         absent,
         rows,
-        mineralRows,
         routes: rows.length,
         counted: mature.length,
         measuring: rows.length - mature.length,
         inRate, outRate, netRate: inRate - outRate,
-        mineralSpendRate,
         losing: mature.filter(r => r.netRate < 0),
     };
 }

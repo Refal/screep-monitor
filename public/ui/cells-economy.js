@@ -72,17 +72,11 @@ function routeColumns(msPerTick) {
         { key: "out", label: "Out /t",
           hint: "energy per tick spent spawning this remote's miners, haulers, reservers, builders and defenders",
           sort: r => r.outRate, cell: r => textCell(fmtRate.format(r.outRate)) },
-        { key: "mineralOut", label: "Mineral /t",
-          hint: "energy per tick spent spawning this remote's mineral miners, haulers and guards; not part of Net, because its income is minerals",
-          sort: r => r.mineralOutRate, cell: r => textCell(fmtRate.format(r.mineralOutRate)) },
-        { key: "yield", label: "Minerals / energy", tier: 3,
-          hint: "minerals delivered home per energy spent on mineral creeps; the energy crew and its defence are not counted. Mining beats buying while this × the mineral price exceeds the energy price",
-          sort: r => r.mineralPerEnergy, cell: mineralYieldCell },
         { key: "net", label: "Net /t",
           hint: "in minus out. “measuring” = the route has not been booked for a full window yet, so a negative number is not a verdict",
           sort: r => (r.mature ? r.netRate : null), cell: economyNetCell },   // "measuring" is no verdict
         { key: "creeps", label: "Creeps",
-          hint: "average energy creeps on this route over the window: the lifetimes the bot booked at spawn (1500 ticks, 600 with a CLAIM part) divided by the window; mineral creeps are not counted",
+          hint: "average energy creeps on this route over the window: the lifetimes the bot booked at spawn (1500 ticks, 600 with a CLAIM part) divided by the window",
           sort: r => (r.mature && r.avgCreeps !== null ? r.avgCreeps : null), cell: economyCreepsCell },
         { key: "netPerCreep", label: "Net /t/c",
           hint: "net energy per creep-tick, both over the same window: the lowest is the first remote to drop when CPU is short",
@@ -101,56 +95,10 @@ export function renderRemoteEconomyTable({ rows, absent }) {
         [remoteColumn, homeColumn, ...routeColumns(observedMsPerTick(history))], rows, empty);
 }
 
-function mineralRateCell(key, hint) {
-    return row => {
-        if (!row.mature) return naCell("measuring", `only ${fmtInt.format(row.w)} of ${fmtInt.format(LEDGER_MATURE_TICKS)} ticks are covered`);
-        const td = textCell(fmtRate.format(row[key]));
-        td.title = hint;
-        return td;
-    };
-}
-
-function mineralYieldCell(row) {
-    if (row.mineralIn === null && row.mineralOut > 0) {
-        return naCell("measuring", "the ledger still holds buckets written before the bot booked delivered minerals");
-    }
-    if (row.mineralOut === 0 && row.mineralIn === null) return naCell("—", "no mineral crew on this route");
-    if (row.mineralPerEnergy === null) return naCell("—", "no spend, or no delivered amount, to divide");
-    const td = textCell(row.mineralPerEnergy.toFixed(2));
-    td.title = `${fmtInt.format(row.mineralIn)} minerals ÷ ${fmtInt.format(row.mineralEnergy)} energy over ${fmtInt.format(row.w)} ticks; `
-        + "reads low early in a mining cycle (spend leads delivery) and high once the first spend has aged out";
-    return td;
-}
-
-function mineralColumns(msPerTick) {
-    return [
-        { key: "crew", label: "Crew /t",
-          hint: "energy per tick spent spawning this remote's mineral miners, haulers and guards",
-          sort: r => (r.mature ? r.mineralOutRate : null), cell: mineralRateCell("mineralOutRate", "mineral creep spawn cost over the window") },
-        { key: "defence", label: "Defence /t",
-          hint: "energy per tick spent on army creeps that defended this remote; the mineral templates run no energy creeps",
-          sort: r => (r.mature ? r.outRate : null), cell: mineralRateCell("outRate", "army spawn cost over the window") },
-        { key: "yield", label: "Minerals / energy",
-          hint: "minerals delivered home per energy spent (crew plus defence); mining beats buying while this × the mineral price exceeds the energy price",
-          sort: r => r.mineralPerEnergy, cell: mineralYieldCell },
-        { key: "window", label: "Window", tier: 3,
-          hint: "how much game time the spend covers; a route booked for less than a full window is still measuring",
-          sort: r => r.w, cell: r => ledgerWindowCell(r, msPerTick) },
-    ];
-}
-
-export function renderMineralRemoteTable({ mineralRows, absent }) {
-    const empty = absent === "unknown"
-        ? { text: "unknown", why: ECONOMY_DEGRADED_TITLE }
-        : { text: "no mineral-only remote booked yet", why: "no mineral-only remote has spent on spawning within the ledger window" };
-    renderTable("mineral-remote-table",
-        [remoteColumn, homeColumn, ...mineralColumns(observedMsPerTick(history))], mineralRows, empty);
-}
-
 const raidColumns = [
     { key: "room", label: "Raided room", primary: true, sort: r => r.room, cell: r => roomLinkCell(r.room) },
     { key: "kind", label: "Kind",
-      hint: "territory = a free room whose rival reservation we raid; protect = one of our remotes (also in Spend or Mineral spend); campaign = in scope of a siege campaign",
+      hint: "territory = a free room whose rival reservation we raid; protect = one of our remotes (also in Spend); campaign = in scope of a siege campaign",
       sort: r => r.kind, cell: r => textCell(r.kind) },
     { key: "rate", label: "Spend /t",
       hint: "energy per tick spent spawning raiders for this room over the window",
@@ -167,21 +115,16 @@ export function renderRaidTable({ rows, absent }) {
     renderTable("raid-spend-table", raidColumns, rows, empty);
 }
 
-// The selected room's own routes (it as the home), at the bottom of the room
-// view. Hidden when the room has none, like the nukes block — including when
-// the payload dropped the ledger, so a degraded snapshot doesn't put an
-// "unknown" table on every room, most of which have no remotes.
-export function renderRoomRemoteEconomy(room) {
-    const { rows, mineralRows } = remoteLedgerRows(latest, room);
-    $("room-remote-economy").hidden = rows.length === 0 && mineralRows.length === 0;
+// The selected room's own energy routes (it as the home), at the bottom of the
+// room view; returns whether there were any. Hidden when the room has none —
+// including when the payload dropped the ledger, so a degraded snapshot doesn't
+// put an "unknown" table on every room, most of which have no remotes.
+export function renderRoomRemoteEnergy(room) {
+    const { rows } = remoteLedgerRows(latest, room);
     $("room-remote-energy").hidden = rows.length === 0;
-    $("room-remote-mineral").hidden = mineralRows.length === 0;
     if (rows.length > 0) {
         renderTable("room-remote-economy-table",
             [remoteColumn, ...routeColumns(observedMsPerTick(history))], rows);
     }
-    if (mineralRows.length > 0) {
-        renderTable("room-mineral-remote-table",
-            [remoteColumn, ...mineralColumns(observedMsPerTick(history))], mineralRows);
-    }
+    return rows.length > 0;
 }

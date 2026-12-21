@@ -1,4 +1,4 @@
-// Cells shared by the power-bank and deposit op tables (calc.js `opRows`).
+// Cells shared by the power-bank, deposit and mineral op tables (calc.js `opRows`).
 import { compact, fmtDuration, observedMsPerTick, roomHistoryUrl } from "../calc.js";
 import { cssVar, fmtInt } from "../dom.js";
 import { currentShard, history, latest } from "../state.js";
@@ -78,18 +78,18 @@ function yieldCell(row, unit) {
     return td;
 }
 
-// `inLabel`/`unit` word the income column; power ops also carry boost chips on the energy cell.
-export function opColumns({ inLabel, unit, noun, none, withBoosts }) {
+// `inLabel`/`unit` word the income column, `targetHint`/`endHint` the target and end columns; power ops also carry boost chips on the energy cell.
+export function opColumns({ inLabel, unit, noun, none, withBoosts, targetHint, endHint }) {
     return [
         { key: "home", label: "Home", primary: true, sort: r => r.home, cell: r => roomLinkCell(r.home) },
         { key: "room", label: "Target",
-          hint: "the op's target room, a highway room",
+          hint: targetHint,
           sort: r => r.rm, cell: r => { const td = document.createElement("td"); td.append(roomNameLink(r.rm)); return td; } },
         { key: "start", label: "Start",
           hint: "tick of the op's first spawn; links to the target room's history at that tick",
           sort: r => r.s, cell: r => tickLinkCell(r, r.s, "start") },
         { key: "end", label: "End",
-          hint: "tick the op closed (no creep left and no plan record); links to the target room's history at that tick",
+          hint: `${endHint}; links to the target room's history at that tick`,
           sort: r => r.e, cell: r => (r.e == null ? naCell("—", "the op is still open") : tickLinkCell(r, r.e, "end")) },
         { key: "ended", label: "Ended",
           hint: "how long ago the op closed: snapshot age plus its ticks before the snapshot, at the observed s/tick",
@@ -107,4 +107,13 @@ export function opColumns({ inLabel, unit, noun, none, withBoosts }) {
           hint: `${unit} in per 1000 energy out`,
           sort: r => r.yieldPer1k, cell: r => yieldCell(r, unit) },
     ];
+}
+
+export function mineralOpColumns() {
+    return opColumns({
+        inLabel: "Minerals in", unit: "minerals", noun: "minerals (per type)", withBoosts: false,
+        none: "no mineral delivered home yet",
+        targetHint: "the remote room whose mineral is mined",
+        endHint: "tick the op closed (no booked creep left, and the mineral regenerating or no longer mined)",
+    });
 }

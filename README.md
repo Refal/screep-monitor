@@ -120,11 +120,8 @@ by the row's own `w` (`remoteLedgerRows` in `public/calc.js`), and a row under
 judged, and stays out of the headline tiles. The collector persists `rl` omit-on-empty like `rt`/`ar`, and the bot drops it in the
 same first degradation step, so an absent field is read through `hasThreatDetail`: "none booked"
 when threat detail survived, "unknown" when it did not. A snapshot from before the bot published
-`rl` also reads "none booked". `mo` is the spawn spend of the route's mineral creeps, shown in the energy table's
-"Mineral /t" column and kept out of Net; the table's "Minerals / energy" column on a combined row is `mi / mo`. A row with `m: 1` and `in` 0 is a pure mineral remote: it goes to its own
-"Mineral remotes" table (crew `mo` and defence `out`, plus `mi`, the minerals delivered home, shown as "Minerals / energy" = `mi / (mo + out)`, null on a row without `mi`), and the
-energy tiles leave it out; its spend counts in the Mineral spend tile. A snapshot without `m` shows every row in the
-energy table. Boost costs are not in the ledger.
+`rl` also reads "none booked". `rl` rows are energy only: remote mineral spend is booked to the `mineral` ops in `ops` (shown in the "Mineral ops" table beside the power and deposit tables). A snapshot that still carries `mo`/`mi`/`m` shows every row in the
+energy table and ignores those fields. Boost costs are not in the ledger.
 
 One caveat with a shelf life: `snapshots` docs written **before** the collector started
 persisting `rt` carry `thr` but no `rt`, so `hasThreatDetail` reads them as "no remote

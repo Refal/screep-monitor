@@ -304,18 +304,18 @@
             <span>a route booked for less than a full window is still “measuring”: its net is not a verdict, and the tiles above leave it out</span>
             <span>out includes reserver, builder and defender spend on purpose — holding a harassed remote is part of its cost</span>
             <span>Net /t/c is net energy per creep-tick booked for that remote over the same window, Creeps the average headcount — a rough CPU proxy for choosing which remote to drop</span>
-            <span>boost costs are not counted; mineral creep spend of combined rooms has its own column and tile and stays out of Net; Minerals / energy divides delivered minerals by that spend</span>
+            <span>boost costs are not counted; remote mineral spend is booked to the Mineral ops table below, not here</span>
             <span>a newly colonised home shows spend before any income, because it has no haulers yet</span>
         </div>
-        <h3 class="sub-head">Mineral remotes · spawn spend and yield</h3>
+        <h3 class="sub-head">Mineral ops · spawn spend and yield</h3>
         <div class="table-wrap">
-            <table id="mineral-remote-table">
+            <table id="mineral-ops-table">
                 <thead></thead>
                 <tbody></tbody>
             </table>
         </div>
         <div class="viz-legend">
-            <span>remotes mined for their mineral only; spend is energy, yield is minerals delivered home per energy spent, and the Mineral spend tile includes the spend</span>
+            <span>one row per depletion cycle of a remote mineral, newest first; the last 20 finished are kept; spend is energy booked at spawn (the mineral crew, plus every creep of a mineral-only remote, defence included), income is base minerals delivered home, so a young op shows its cost before its yield</span>
         </div>
         <h3 class="sub-head">Territory raids · raider spawn spend</h3>
         <div class="table-wrap">
@@ -325,7 +325,7 @@
             </table>
         </div>
         <div class="viz-legend">
-            <span>protect rooms are also counted in Spend or Mineral spend; territory and campaign rooms are in no other ledger</span>
+            <span>protect rooms are also counted in Spend; territory and campaign rooms are in no other ledger</span>
         </div>
         </details>
 
@@ -448,20 +448,20 @@
                 <span>energy in vs out (latest snapshot); a route booked for less than a full window is still “measuring”: its net is not a verdict</span>
                 <span>out includes reserver, builder and defender spend on purpose — holding a harassed remote is part of its cost</span>
                 <span>Net /t/c is net energy per creep-tick booked for that remote over the same window, Creeps the average headcount — a rough CPU proxy for choosing which remote to drop</span>
-                <span>boost costs are not counted; mineral creep spend of combined rooms has its own column and stays out of Net; Minerals / energy divides delivered minerals by that spend</span>
+                <span>boost costs are not counted; remote mineral spend is booked to the Mineral ops table, not here</span>
                 <span>a newly colonised home shows spend before any income, because it has no haulers yet</span>
             </div>
             </div>
             <div id="room-remote-mineral">
-            <h3 class="sub-head">Mineral remotes · spawn spend and yield</h3>
+            <h3 class="sub-head">Mineral ops · spawn spend and yield</h3>
             <div class="table-wrap">
-                <table id="room-mineral-remote-table">
+                <table id="room-mineral-ops-table">
                     <thead></thead>
                     <tbody></tbody>
                 </table>
             </div>
             <div class="viz-legend">
-                <span>remotes mined for their mineral only; spend is energy, yield is minerals delivered home per energy spent</span>
+                <span>one row per depletion cycle of a remote mineral, newest first; spend is energy booked at spawn, income is base minerals delivered home</span>
             </div>
             </div>
         </div>

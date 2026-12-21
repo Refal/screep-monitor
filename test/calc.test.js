@@ -2187,7 +2187,7 @@ describe("remote ledger", () => {
 
     test("null latest reads unknown, and an empty rl is no rows rather than absent", () => {
         assert.equal(remoteLedgerRows(null).absent, "unknown");
-        assert.deepEqual(remoteLedgerRows({ ...snap([]) }), { rows: [], mineralRows: [], absent: null });
+        assert.deepEqual(remoteLedgerRows({ ...snap([]) }), { rows: [], absent: null });
     });
 
     test("malformed rows are dropped instead of throwing", () => {
@@ -2206,114 +2206,29 @@ describe("remote ledger", () => {
     });
 });
 
-describe("remote ledger mineral spend", () => {
+describe("remote ledger without mineral columns", () => {
     const row = (rm, w, extra = {}) => ({ h: "W1N1", rm, in: 0, out: 0, w, ...extra });
     const snap = rl => ({ rooms: { W1N1: { thr: { h: 0 } } }, rl });
 
-    test("mineralOutRate divides the row's mo by its own window; a row without mo reads 0", () => {
-        const { rows } = remoteLedgerRows(snap([row("A", 3000, { mo: 6000 }), row("B", 3000)]));
-        assert.deepEqual(rows.map(r => [r.remote, r.mineralOut, r.mineralOutRate]).sort(), [["A", 6000, 2], ["B", 0, 0]]);
+    test("remoteLedgerRows returns no mineralRows", () => {
+        assert.equal("mineralRows" in remoteLedgerRows(snap([row("A", LEDGER_MATURE_TICKS, { out: 5 })])), false);
+        assert.equal("mineralRows" in remoteLedgerRows({}), false);
     });
 
-    test("summary sums the combined routes' mineral spend over mature rows only", () => {
-        const s = remoteLedgerSummary(snap([
-            row("Mature1", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS * 2 }),
-            row("Mature2", LEDGER_MATURE_TICKS, { mo: LEDGER_MATURE_TICKS }),
-            row("Young", LEDGER_MATURE_TICKS - 1, { mo: 1_000_000 }),
-        ]));
-        assert.equal(s.mineralSpendRate, 3);
+    test("a row carrying legacy mo, mi and m from an old snapshot is a plain energy row", () => {
+        const { rows } = remoteLedgerRows(snap([row("Legacy", LEDGER_MATURE_TICKS, { out: 5000, mo: 5000, mi: 10, m: 1 })]));
+        assert.deepEqual(rows.map(r => r.remote), ["Legacy"]);
+        assert.deepEqual(Object.keys(rows[0]).filter(k => k.startsWith("mineral")), []);
+        assert.equal(rows[0].out, 5000);
     });
 
-    test("an m row leaves rows, and a row without m with mo > 0 and in 0 stays in rows", () => {
-        const { rows, mineralRows } = remoteLedgerRows(snap([
-            row("Flagged", LEDGER_MATURE_TICKS, { mo: 5000, m: 1 }),
-            row("Unflagged", LEDGER_MATURE_TICKS, { mo: 5000 }),
-        ]));
-        assert.deepEqual(rows.map(r => r.remote), ["Unflagged"]);
-        assert.deepEqual(mineralRows.map(r => r.remote), ["Flagged"]);
-    });
-
-    test("a mature m row with defence spend is not losing, not in the energy rates and counted in mineralSpendRate", () => {
-        const OUT = 3 * LEDGER_MATURE_TICKS, MO = 2 * LEDGER_MATURE_TICKS;
-        const s = remoteLedgerSummary(snap([row("MineralOnly", LEDGER_MATURE_TICKS, { out: OUT, mo: MO, m: 1 })]));
-        assert.deepEqual(s.losing, []);
-        assert.equal(s.outRate, 0);
-        assert.equal(s.netRate, 0);
-        assert.equal(s.counted, 0);
-        assert.equal(s.routes, 0);
-        assert.equal(s.mineralSpendRate, 5);
-    });
-
-    test("an m row with income stays in rows", () => {
-        const { rows, mineralRows } = remoteLedgerRows(snap([row("Switched", LEDGER_MATURE_TICKS, { in: 1000, mo: 5000, m: 1 })]));
-        assert.deepEqual(rows.map(r => r.remote), ["Switched"]);
-        assert.deepEqual(mineralRows, []);
-    });
-
-    [
-        ["ratio uses mo + out", { out: 400, mo: 600, mi: 500, m: 1 }, 0.5],
-        ["mi absent", { out: 400, mo: 600, m: 1 }, null],
-        ["mi 0 is a real zero", { out: 400, mo: 600, mi: 0, m: 1 }, 0],
-        ["energy 0", { out: 0, mo: 0, mi: 50, m: 1 }, null],
-        ["young mineral-only row", { out: 400, mo: 600, mi: 500, m: 1, young: true }, 0.5],
-        ["combined row", { out: 400, mo: 600, mi: 500 }, 500 / 600],
-        ["combined row, mi absent", { out: 400, mo: 600 }, null],
-        ["combined row, mi 0", { out: 400, mo: 600, mi: 0 }, 0],
-        ["energy-only row", { out: 400 }, null],
-        ["m row with income", { in: 1000, out: 400, mo: 600, mi: 500, m: 1 }, 500 / 600],
-    ].forEach(([name, { young, ...extra }, expected]) => {
-        test(`mineralPerEnergy: ${name}`, () => {
-            const w = young ? 100 : LEDGER_MATURE_TICKS;
-            const { rows, mineralRows } = remoteLedgerRows(snap([row("R", w, extra)]));
-            assert.equal([...rows, ...mineralRows][0].mineralPerEnergy, expected);
-        });
-    });
-
-    [
-        ["combined row", { in: 1000, out: 400, mo: 600, mi: 500 }, 600],
-        ["mineral-only row", { out: 400, mo: 600, mi: 500, m: 1 }, 1000],
-    ].forEach(([name, extra, expected]) => {
-        test(`mineralEnergy: ${name}`, () => {
-            const { rows, mineralRows } = remoteLedgerRows(snap([row("R", LEDGER_MATURE_TICKS, extra)]));
-            assert.equal([...rows, ...mineralRows][0].mineralEnergy, expected);
-        });
-    });
-
-    test("mineralRows list mature rows first, then the highest out + mo rate", () => {
-        const W = LEDGER_MATURE_TICKS;
-        const { mineralRows } = remoteLedgerRows(snap([
-            row("YoungHigh", W - 1, { out: 100 * W, mo: 100 * W, m: 1 }),
-            row("MatureLow", W, { mo: W, m: 1 }),
-            row("MatureHigh", W, { out: W, mo: 2 * W, m: 1 }),
-        ]));
-        assert.deepEqual(mineralRows.map(r => r.remote), ["MatureHigh", "MatureLow", "YoungHigh"]);
-    });
-
-    test("the home filter applies to mineralRows", () => {
-        const latest = snap([
-            { ...row("A", LEDGER_MATURE_TICKS, { mo: 1, m: 1 }), h: "W1N1" },
-            { ...row("B", LEDGER_MATURE_TICKS, { mo: 1, m: 1 }), h: "W2N1" },
-        ]);
-        const { rows, mineralRows } = remoteLedgerRows(latest, "W2N1");
-        assert.deepEqual(rows, []);
-        assert.deepEqual(mineralRows.map(r => r.remote), ["B"]);
-    });
-
-    test("energy routes all young with one mature mineral route: nothing counted, mineralSpendRate a number", () => {
-        const s = remoteLedgerSummary(snap([
-            row("YoungEnergy", 100, { out: 500 }),
-            row("MatureMineral", LEDGER_MATURE_TICKS, { mo: 2 * LEDGER_MATURE_TICKS, m: 1 }),
-        ]));
-        assert.equal(s.counted, 0);
-        assert.equal(s.mineralSpendRate, 2);
-    });
-
-    test("mineralSpendRate is null while every row is young and 0 with no rows", () => {
-        assert.equal(remoteLedgerSummary(snap([
-            row("Young", 100, { mo: 500 }),
-            row("YoungMineral", 100, { mo: 500, m: 1 }),
-        ])).mineralSpendRate, null);
-        assert.equal(remoteLedgerSummary(snap([])).mineralSpendRate, 0);
+    test("remoteLedgerSummary has no mineralSpendRate and counts the legacy mineral-only row as an energy route", () => {
+        const OUT = 3 * LEDGER_MATURE_TICKS;
+        const s = remoteLedgerSummary(snap([row("Legacy", LEDGER_MATURE_TICKS, { out: OUT, mo: 1, m: 1 })]));
+        assert.equal("mineralSpendRate" in s, false);
+        assert.equal("mineralRows" in s, false);
+        assert.equal(s.outRate, 3);
+        assert.equal(s.routes, 1);
     });
 });
 
@@ -2385,6 +2300,17 @@ describe("opRows", () => {
 
     test("no energy booked yields no ratio", () => {
         assert.equal(opRows(snap([op({ en: 0 })]), "power")[0].yieldPer1k, null);
+    });
+
+    test("a mineral op reads its totals, yield and status like the other kinds", () => {
+        const mineral = (extra = {}) => op({ k: "mineral", rm: "W2N5", en: 2000, g: { H: 300, O: 100 }, ...extra });
+        const [done, open] = opRows(snap([mineral({ s: 100, e: 900 }), mineral({ s: 2000 })]), "mineral").reverse();
+        assert.equal(done.status, "finished");
+        assert.equal(done.gotTotal, 400);
+        assert.equal(done.yieldPer1k, (400 / 2000) * 1000);
+        assert.equal(open.status, "active");
+        assert.equal(open.duration, TICK - 2000);
+        assert.deepEqual(opRows(snap([mineral()]), "power"), []);
     });
 
     test("kinds are separated, boost compounds sorted, newest start first", () => {

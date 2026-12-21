@@ -169,6 +169,8 @@ export function renderPowerFleetTable() {
 const POWER_OP_COLUMNS = opColumns({
     inLabel: "Power in", unit: "power", noun: "power", withBoosts: true,
     none: "no power delivered home yet",
+    targetHint: "the op\'s target room, a highway room",
+    endHint: "tick the op closed (no creep left and no plan record)",
 });
 
 export function renderPowerOpsTable() {
