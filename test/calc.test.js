@@ -619,6 +619,17 @@ describe("defenderSummary", () => {
         const thr = { h: 2, melee: 0, ranged: 0, heal: 50, def: [{ role: "home_defender", cur: 1, des: 1 }] };
         assert.equal(defenderSummary(thr, []).suppressed, false);
     });
+    for (const { sm, suppressed } of [
+        { sm: 5000, suppressed: false },
+        { sm: 151, suppressed: false },
+        { sm: 150, suppressed: true },
+        { sm: undefined, suppressed: true },
+    ]) {
+        test(`armed hostiles with safe mode ticks ${sm} read suppressed=${suppressed}`, () => {
+            const thr = { h: 2, melee: 50, sm, def: [] };
+            assert.equal(defenderSummary(thr, []).suppressed, suppressed);
+        });
+    }
     test("guards default to empty when roles is undefined", () => {
         const thr = { h: 0, def: [] };
         assert.deepEqual(defenderSummary(thr, undefined).guards, []);

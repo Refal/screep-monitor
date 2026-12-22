@@ -647,9 +647,11 @@ export function hasIncomingNuke(r) {
 //    requirements then, spawnManifest.ts:8-11) — `suppressed` flags this so
 //    the caller can say "absent, not lost" instead of implying attrition.
 // Armed hostiles in the home: generateSpawnManifest (spawnManifest.ts:8-11)
-// suppresses every remote requirement while this holds.
+// suppresses every remote requirement while this holds, except while the home's
+// safe mode has more than the bot's trust lead left (ownSafeModeHolds).
+const SAFE_MODE_TRUST_LEAD_TICKS = 150;
 export function remoteSpawnsSuppressed(thr) {
-    return !!thr && thr.h > 0 && ((thr.melee ?? 0) + (thr.ranged ?? 0)) > 0;
+    return !!thr && !(thr.sm > SAFE_MODE_TRUST_LEAD_TICKS) && thr.h > 0 && ((thr.melee ?? 0) + (thr.ranged ?? 0)) > 0;
 }
 
 export function defenderSummary(thr, roles) {
