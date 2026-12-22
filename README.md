@@ -181,6 +181,14 @@ from it has finished its op. That is what splits a "running" ratio — spend boo
 still outweighs deposits booked on delivery — from a final one. A snapshot with no `dpo` at all
 predates the bot shipping it, and the Op column reads "unknown" there.
 
+`mp` lists the loss-paused remote minerals, one row per home and remote: `h` home, `rm` remote,
+`m` mineral type, `y` the loss yield (minerals per energy; the dashboard shows it per 1000 energy)
+and `at` the tick of the bot's re-check. `at` is not a resume time: shortly before it the bot
+extends the pause or lifts it, and a row at or past it reads "due". A regenerating mineral is not
+listed. `mp` rides the segment-90 head only, so the collector writes it to `meta/latest` and never
+to `snapshots`. `[]` means none is paused; a missing `mp` means the bot predates it, or it did not
+fit the segment, and the Paused minerals table reads "unknown" there.
+
 `sc` / `scm` are per-room too and likewise need no collector change: `sc` is the room's
 resolved storage class (`vault` holds the war chest, `outpost` keeps only what its own
 defense consumes) and `scm` (`pin` / `config`) is present only when a manual override decided

@@ -20,7 +20,7 @@ import {
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignController, campaignSpend, campaignNow,
     laneDecisionText, laneMeasuredText, laneTargetText, campaignNukeDecision, campaignNodeCut, nodeCutRoomText,
-    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, raidLedgerRows, raidSummary,
+    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, pausedMineralRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
 import { degradeLatest, demoProblems } from "../public/demo.js";
@@ -2352,6 +2352,61 @@ describe("opRows", () => {
     test("the demo's degraded row keeps ops (they are never degraded)", () => {
         const rows = [{ rooms: { W1N1: { thr: { h: 0 }, roles: {} } }, tick: TICK, ops: [op()] }];
         assert.equal(opRows(degradeLatest(rows).at(-1), "power").length, 1);
+    });
+});
+
+describe("pausedMineralRows", () => {
+    const TICK = 5000;
+    const pause = (extra = {}) => ({ h: "W1N1", rm: "W2N5", m: "H", y: 0.0123, at: TICK + 700, ...extra });
+    const snap = mp => ({ tick: TICK, mp });
+
+    test("a row carries home, remote, mineral, yield per 1000 energy and the ticks to the re-check", () => {
+        assert.deepEqual(pausedMineralRows(snap([pause()])), {
+            rows: [{ home: "W1N1", rm: "W2N5", mineral: "H", yieldPer1k: 0.0123 * 1000, at: TICK + 700, remaining: 700, due: false }],
+            absent: null,
+        });
+    });
+
+    test("rows are sorted by the soonest re-check", () => {
+        const { rows } = pausedMineralRows(snap([pause({ rm: "W3N5", at: TICK + 900 }), pause({ rm: "W4N5", at: TICK + 100 })]));
+        assert.deepEqual(rows.map(r => r.rm), ["W4N5", "W3N5"]);
+    });
+
+    for (const [name, at, due] of [["past the deadline", TICK - 1, true], ["at the deadline", TICK, true], ["before the deadline", TICK + 1, false]]) {
+        test(`a row ${name} has due=${due}`, () => {
+            assert.equal(pausedMineralRows(snap([pause({ at })])).rows[0].due, due);
+        });
+    }
+
+    test("the home filter keeps only that home's remotes, and reads none when it has none", () => {
+        const latest = snap([pause(), pause({ h: "W3N1", rm: "W4N5" })]);
+        assert.deepEqual(pausedMineralRows(latest, "W3N1").rows.map(r => r.rm), ["W4N5"]);
+        assert.deepEqual(pausedMineralRows(latest, "W9N9"), { rows: [], absent: "none" });
+    });
+
+    test("an empty mp reads none", () => {
+        assert.deepEqual(pausedMineralRows(snap([])), { rows: [], absent: "none" });
+    });
+
+    test("a missing or non-array mp reads unknown", () => {
+        for (const latest of [null, {}, snap(undefined), snap("bad")]) {
+            assert.deepEqual(pausedMineralRows(latest), { rows: [], absent: "unknown" });
+        }
+    });
+
+    test("a zero yield is kept and reads 0", () => {
+        assert.equal(pausedMineralRows(snap([pause({ y: 0 })])).rows[0].yieldPer1k, 0);
+    });
+
+    test("malformed rows are skipped", () => {
+        const bad = [pause({ h: 3 }), pause({ rm: undefined }), pause({ m: null }), pause({ y: "x" }), pause({ at: undefined }), null];
+        assert.equal(pausedMineralRows(snap([...bad, pause()])).rows.length, 1);
+    });
+
+    test("without a snapshot tick there is no countdown and nothing is due", () => {
+        const [row] = pausedMineralRows({ mp: [pause({ at: 1 })] }).rows;
+        assert.equal(row.remaining, null);
+        assert.equal(row.due, false);
     });
 });
 

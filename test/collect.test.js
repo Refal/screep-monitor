@@ -297,9 +297,19 @@ describe("buildSnapshotDoc", () => {
         assert.equal("ops" in buildLatestDoc(newest, {}, {}), false);
     });
 
+    test("paused minerals: mp never lands on a snapshot doc, only on meta/latest", () => {
+        const mp = [{ h: "W1N1", rm: "W2N5", m: "H", y: 0.0123, at: 60000 }];
+        assert.equal("mp" in buildSnapshotDoc({ ...entry(100), tsMs: 0, mp }), false);
+        const newest = buildSnapshotDoc({ ...entry(100), tsMs: 0 });
+        assert.deepEqual(buildLatestDoc(newest, {}, { mp }).mp, mp);
+        assert.deepEqual(buildLatestDoc(newest, {}, { mp: [] }).mp, []);
+        assert.equal("mp" in buildLatestDoc(newest, {}, {}), false);
+    });
+
     test("op log: the merged head payload keeps ops", () => {
         const ops = [{ k: "deposit", h: "W1N1", rm: "W0N3", s: 1, en: 2, g: {} }];
         assert.deepEqual(mergeBuckets({ t: 1, ops }, [[]]).ops, ops);
+        assert.deepEqual(mergeBuckets({ t: 1, mp: [] }, [[]]).mp, []);
     });
 
     test("deposit ops: dpo absent stays absent, empty passes through, rows pass through whole", () => {

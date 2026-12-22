@@ -307,6 +307,16 @@
             <span>boost costs are not counted; remote mineral spend is booked to the Mineral ops table below, not here</span>
             <span>a newly colonised home shows spend before any income, because it has no haulers yet</span>
         </div>
+        <h3 class="sub-head">Paused minerals</h3>
+        <div class="table-wrap">
+            <table id="paused-minerals-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="viz-legend">
+            <span>remote minerals the bot stopped mining because mining them lost money, soonest re-check first; yield is minerals per 1000 energy; a regenerating mineral is not listed</span>
+        </div>
         <h3 class="sub-head">Mineral ops · spawn spend and yield</h3>
         <div class="table-wrap">
             <table id="mineral-ops-table">
@@ -315,7 +325,7 @@
             </table>
         </div>
         <div class="viz-legend">
-            <span>one row per depletion cycle of a remote mineral, newest first; the last 20 finished are kept; spend is energy booked at spawn (the mineral crew, plus every creep of a mineral-only remote, defence included), income is base minerals delivered home, so a young op shows its cost before its yield</span>
+            <span>one row per depletion cycle of a remote mineral, newest first; the last 2 finished of each home and remote are kept; spend is energy booked at spawn (the mineral crew, plus every creep of a mineral-only remote, defence included), income is base minerals delivered home, so a young op shows its cost before its yield</span>
         </div>
         <h3 class="sub-head">Territory raids · raider spawn spend</h3>
         <div class="table-wrap">
@@ -453,6 +463,18 @@
             </div>
             </div>
             <div id="room-remote-mineral">
+            <div id="room-paused-minerals">
+            <h3 class="sub-head">Paused minerals</h3>
+            <div class="table-wrap">
+                <table id="room-paused-minerals-table">
+                    <thead></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+            <div class="viz-legend">
+                <span>remote minerals paused because mining them lost money; yield is minerals per 1000 energy</span>
+            </div>
+            </div>
             <h3 class="sub-head">Mineral ops · spawn spend and yield</h3>
             <div class="table-wrap">
                 <table id="room-mineral-ops-table">

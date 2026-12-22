@@ -4,7 +4,7 @@
  * locally.
  *
  * Payload shape: segment SEGMENT holds a manifest+head snapshot
- * (t, gcl, gpl, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba, dv?, sv?, pc?, rl?, rd?, dpo?, buckets), where `buckets`
+ * (t, gcl, gpl, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba, dv?, sv?, pc?, rl?, rd?, dpo?, mp?, buckets), where `buckets`
  * is how many history bucket segments the bot keeps, at
  * SEGMENT+1 .. SEGMENT+buckets. Each bucket is a JSON array of the snapshots
  * published during one fixed window of game ticks (oldest first); the bot
@@ -36,7 +36,7 @@
  *   shards/<shard>/snapshots/<autoId>  { ts, tick, gcl, gpl?, cpu, cr, rooms, bmax?, rt?, ar?, pb?, ph?, pba?, dv?, sv?, pc?, rl?, rd?, dpo?,
  *                         b5?, b30?, b120? }
  *   shards/<shard>/meta/problems       { entries, since, payloadTick, anchorTick, anchorMs, updatedMs } — see mergeProblems
- *   shards/<shard>/meta/latest         same shape, plus `lod` (bucket-tracking state) and `ops?` (op log); also
+ *   shards/<shard>/meta/latest         same shape, plus `lod` (bucket-tracking state), `ops?` (op log) and `mp?` (paused minerals); also
  *                       used to dedup by tick and to trigger the once-a-day
  *                       retention sweep
  *
@@ -334,10 +334,15 @@ export function assignLodFlags(entries, prevLod) {
     return { docs, lod };
 }
 
-/** The meta/latest doc: the newest snapshot doc plus `lod` and, when the head carries it, the op log.
- * `ops` rides the segment-90 head only, so it lands here and never on snapshot docs. */
+/** The meta/latest doc: the newest snapshot doc plus `lod` and, when the head carries them, the op log and
+ * paused minerals. `ops` and `mp` ride the segment-90 head only, so they land here and never on snapshot docs. */
 export function buildLatestDoc(newestDoc, lod, payload) {
-    return { ...newestDoc, lod, ...(Array.isArray(payload.ops) ? { ops: payload.ops } : {}) };
+    return {
+        ...newestDoc,
+        lod,
+        ...(Array.isArray(payload.ops) ? { ops: payload.ops } : {}),
+        ...(Array.isArray(payload.mp) ? { mp: payload.mp } : {}),
+    };
 }
 
 /** Maps one flagged entry (from assignLodFlags) to the Firestore doc shape. */

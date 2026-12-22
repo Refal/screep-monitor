@@ -1,9 +1,10 @@
-// Cells shared by the power-bank, deposit and mineral op tables (calc.js `opRows`).
+// Cells shared by the power-bank, deposit and mineral op tables (calc.js `opRows`), and the paused mineral table.
 import { compact, fmtDuration, observedMsPerTick, roomHistoryUrl } from "../calc.js";
 import { cssVar, fmtInt } from "../dom.js";
 import { currentShard, history, latest } from "../state.js";
 import { fmtRate } from "./cells-economy.js";
 import { chipsCell } from "./cells-labs.js";
+import { ticksText } from "./format.js";
 import { makeBadge, roomLink, roomLinkCell, roomNameLink } from "./links.js";
 import { naCell, textCell } from "./table.js";
 
@@ -116,4 +117,28 @@ export function mineralOpColumns() {
         targetHint: "the remote room whose mineral is mined",
         endHint: "tick the op closed (no booked creep left, and the mineral regenerating or no longer mined)",
     });
+}
+
+function recheckCell(row) {
+    if (row.remaining == null) return naCell("—", "no snapshot tick to measure against");
+    if (row.due) return naCell("due", "deadline passed; the remote can be mined until the bot re-checks");
+    const td = textCell(ticksText(row.remaining));
+    td.title = `re-check at tick ${fmtInt.format(row.at)} · the pause is extended if mining still loses`;
+    return td;
+}
+
+export function pausedMineralColumns({ withHome }) {
+    return [
+        ...(withHome ? [{ key: "home", label: "Home", primary: true, sort: r => r.home, cell: r => roomLinkCell(r.home) }] : []),
+        { key: "remote", label: "Remote", primary: !withHome,
+          hint: "the remote room whose mineral is paused",
+          sort: r => r.rm, cell: r => { const td = document.createElement("td"); td.append(roomNameLink(r.rm)); return td; } },
+        { key: "mineral", label: "Mineral", sort: r => r.mineral, cell: r => textCell(r.mineral) },
+        { key: "yield", label: "Yield",
+          hint: "minerals in per 1000 energy out over the ops that caused the pause",
+          sort: r => r.yieldPer1k, cell: r => textCell(fmtRate.format(r.yieldPer1k)) },
+        { key: "recheck", label: "Re-check in",
+          hint: "time from the latest snapshot until the bot re-checks the pause; it extends the pause if mining still loses",
+          sort: r => r.remaining, cell: recheckCell },
+    ];
 }

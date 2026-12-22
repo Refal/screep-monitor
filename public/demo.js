@@ -586,6 +586,14 @@ function demoOps(tick) {
     ];
 }
 
+// Paused minerals (mp): one far deadline in a home with mineral ops, one already due in a home with none.
+function demoMp(tick) {
+    return [
+        { h: "E23S44", rm: "E25S44", m: "H", y: 0.0125, at: tick + 38000 },
+        { h: "E27S41", rm: "E26S41", m: "O", y: 0, at: tick - 60 },
+    ];
+}
+
 // Open deposit ops (dpo): E21S41 and E21S49 running. Always published and never degraded, like `pba`.
 function demoDpo(tick) {
     return [
@@ -742,7 +750,7 @@ export function synthDemo(rangeHours, maxPoints) {
             // is absent only in the pre-power stretch, where the bot had no
             // such field at all.
             ...(prePower ? {} : { pba: 1 }),
-            ...(prePower ? {} : { dpo: demoDpo(76680000 + i * 120), ops: demoOps(76680000 + i * 120) }),
+            ...(prePower ? {} : { dpo: demoDpo(76680000 + i * 120), ops: demoOps(76680000 + i * 120), mp: demoMp(76680000 + i * 120) }),
             bmax: {
                 UH: 3000, UH2O: 1000, XUH2O: 500,
                 KO: 3000, KHO2: 1000,

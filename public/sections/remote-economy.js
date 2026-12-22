@@ -1,8 +1,8 @@
 // Remote economy section.
-import { opRows } from "../calc.js";
+import { opRows, pausedMineralRows } from "../calc.js";
 import { latest } from "../state.js";
 import { fmtRate, fmtSignedRate } from "../ui/cells-economy.js";
-import { mineralOpColumns } from "../ui/cells-ops.js";
+import { mineralOpColumns, pausedMineralColumns } from "../ui/cells-ops.js";
 import { renderTable } from "../ui/table.js";
 import { renderTileRow } from "../ui/tiles.js";
 
@@ -58,6 +58,14 @@ export function renderRemoteEconomyTiles(s, raids) {
             tone: s.losing.length ? "short" : undefined,
         },
     ]);
+}
+
+export function renderPausedMineralsTable() {
+    const { rows, absent } = pausedMineralRows(latest);
+    renderTable("paused-minerals-table", pausedMineralColumns({ withHome: true }), rows,
+        absent === "unknown"
+            ? { text: "unknown", why: "the snapshot has no paused mineral list: the bot predates it, or it did not fit" }
+            : { text: "no remote mineral paused", why: "no remote mineral is paused for losing money; a regenerating one is not listed" });
 }
 
 export function renderMineralOpsTable() {

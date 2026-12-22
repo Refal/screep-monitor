@@ -10,7 +10,7 @@ import { renderDefenseTable, renderDefenseTiles } from "./defense.js";
 import { renderDepositOpsTable, renderDepositTiles } from "./deposit.js";
 import { renderEmpireCharts } from "./overview.js";
 import { renderPowerFleetTable, renderPowerOpsTable, renderPowerTiles } from "./power.js";
-import { renderMineralOpsTable, renderRemoteEconomyTiles } from "./remote-economy.js";
+import { renderMineralOpsTable, renderPausedMineralsTable, renderRemoteEconomyTiles } from "./remote-economy.js";
 import { renderCorridorLog, renderRemoteLog, renderRemoteTable, renderRemoteTiles } from "./remote.js";
 import { renderProblems } from "./problems.js";
 import { renderRoomsTable } from "./rooms.js";
@@ -42,6 +42,7 @@ export const SECTIONS = [
         const raids = raidSummary(latest);
         renderRemoteEconomyTiles(economy, raids);
         renderRemoteEconomyTable(economy);
+        renderPausedMineralsTable();
         renderMineralOpsTable();
         renderRaidTable(raids);
     } },

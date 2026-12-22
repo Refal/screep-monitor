@@ -2,7 +2,7 @@
 import {
     armyRoutesForHome, compact, defenderSummary, excludeRoutedGuards, fmtDuration, fmtHits, incomingNukes,
     isCriticalZone, levelEta, netTowerDps, NUKER_COOLDOWN, NUKER_ENERGY_CAPACITY, NUKER_GHODIUM_CAPACITY,
-    observedMsPerTick, opRows, pct, roomPosture, stockRate, storageClassInfo, zoneTarget,
+    observedMsPerTick, opRows, pausedMineralRows, pct, roomPosture, stockRate, storageClassInfo, zoneTarget,
 } from "../calc.js";
 import { renderBarRows, renderRolesChart } from "../charts/bars.js";
 import { lineDataset, netRateDatasets, rateDatasets, renderLine } from "../charts/core.js";
@@ -12,19 +12,26 @@ import { DEGRADED_TITLE, pluralCount, SC_ABSENT_WHY, ZONE_ABSENT } from "../ui/c
 import { renderRoomRemoteEnergy } from "../ui/cells-economy.js";
 import { labStatusWord, labTone, renderBoostGrid } from "../ui/cells-labs.js";
 import { nukeEta, nukerStatus } from "../ui/cells-nuker.js";
-import { mineralOpColumns } from "../ui/cells-ops.js";
+import { mineralOpColumns, pausedMineralColumns } from "../ui/cells-ops.js";
 import { screepsRoomLink } from "../ui/links.js";
 import { renderTable } from "../ui/table.js";
 import { renderTileRow, zoneGrowthTile } from "../ui/tiles.js";
 
-// The selected room's remotes: energy routes from the ledger, then the mineral
-// ops this room ran as home; the block hides when it has neither.
+// The selected room's remotes: energy routes from the ledger, then the paused
+// minerals and mineral ops of this room as home; the block hides when it has none.
 function renderRoomRemoteEconomy(room) {
     const hasEnergy = renderRoomRemoteEnergy(room);
     const mineralOps = opRows(latest, "mineral").filter(r => r.home === room);
-    $("room-remote-mineral").hidden = mineralOps.length === 0;
-    $("room-remote-economy").hidden = !hasEnergy && mineralOps.length === 0;
-    if (mineralOps.length > 0) renderTable("room-mineral-ops-table", mineralOpColumns(), mineralOps);
+    const paused = pausedMineralRows(latest, room).rows;
+    const hasMineral = mineralOps.length > 0 || paused.length > 0;
+    $("room-remote-mineral").hidden = !hasMineral;
+    $("room-remote-economy").hidden = !hasEnergy && !hasMineral;
+    $("room-paused-minerals").hidden = paused.length === 0;
+    if (paused.length > 0) renderTable("room-paused-minerals-table", pausedMineralColumns({ withHome: false }), paused);
+    if (hasMineral) {
+        renderTable("room-mineral-ops-table", mineralOpColumns(), mineralOps,
+            { text: "no mineral op logged yet", why: "the op log holds no mineral op for this room's remotes" });
+    }
 }
 
 // Stat strip for the selected room's controller: level, progress and upgrade

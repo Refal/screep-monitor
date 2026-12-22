@@ -1081,7 +1081,7 @@ export function economyDetailText(v) {
 export const DEFENSE_SKIP = {
     stronghold:        { word: "not defended · armed stronghold", tone: "serious", explain: "armed stronghold is siege territory — no defense squad is sent" },
     "mineral-storage-full": { word: "not defended · mineral storage full", tone: "short", explain: "mineral-only remote whose home storage is full — crew stood down, nothing to protect" },
-    "mineral-dormant": { word: "not defended · mineral dormant", tone: "short", explain: "mineral-only remote on regen cooldown — nothing of ours to protect" },
+    "mineral-dormant": { word: "not defended · mineral dormant", tone: "short", explain: "mineral-only remote regenerating, or paused because mining it loses money — nothing of ours to protect" },
     "non-combat":      { word: "not defended · non-combat hostiles", tone: "na", explain: "hostiles present but none combat-relevant (transit or contained)" },
 };
 
@@ -1633,6 +1633,23 @@ export function opRows(latest, kind) {
             };
         })
         .sort((a, b) => b.s - a.s || cmpRoom(a.home, b.home) || cmpRoom(a.rm, b.rm));
+}
+
+// Loss-paused remote minerals (`mp`). `at` is when the bot re-checks the pause, not when mining resumes.
+export function pausedMineralRows(latest, home) {
+    if (!Array.isArray(latest?.mp)) return { rows: [], absent: "unknown" };
+    const rows = latest.mp
+        .filter(p => typeof p?.h === "string" && typeof p.rm === "string" && typeof p.m === "string"
+            && Number.isFinite(p.y) && Number.isFinite(p.at) && (home === undefined || p.h === home))
+        .map(p => {
+            const remaining = Number.isFinite(latest.tick) ? p.at - latest.tick : null;
+            return {
+                home: p.h, rm: p.rm, mineral: p.m, yieldPer1k: p.y * 1000, at: p.at,
+                remaining, due: remaining != null && remaining <= 0,
+            };
+        })
+        .sort((a, b) => a.at - b.at || cmpRoom(a.home, b.home) || cmpRoom(a.rm, b.rm));
+    return { rows, absent: rows.length ? null : "none" };
 }
 
 // ---------------------------------------------------------------------------
