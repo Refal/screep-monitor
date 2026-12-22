@@ -258,7 +258,8 @@ ever urgent is "is anything on fire?".
   phone builds no charts at all until the reader opens a section, against 16 for the whole
   page. From 1100px up every section opens by default except the two activity logs
   (`history: true` in `SECTIONS`). Order is live state first (Defense, Army, Power, Boosts, Labs,
-  Rooms), then Empire charts and Remote threats, then the logs. On a phone the Defense table
+  Rooms), then Empire charts, Remote threats, Remote economy, Remote minerals and Territory
+  raids, then the logs. On a phone the Defense table
   folds its clear rooms behind a "+ N clear rooms" toggle, so a quiet empire isn't ten
   identical cards.
 - **Every table has a designed default order** (severity, urgency, newest first, or room name),

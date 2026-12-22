@@ -8,12 +8,14 @@ import { renderBoostMatrix, renderLabsTable } from "./boosts.js";
 import { renderCampaignCharts, renderCampaignTable, renderCampaignTiles } from "./campaigns.js";
 import { renderDefenseTable, renderDefenseTiles } from "./defense.js";
 import { renderDepositOpsTable, renderDepositTiles } from "./deposit.js";
+import { renderMineralOpsTable, renderPausedMineralsTable } from "./minerals.js";
 import { renderEmpireCharts } from "./overview.js";
 import { renderPowerFleetTable, renderPowerOpsTable, renderPowerTiles } from "./power.js";
-import { renderMineralOpsTable, renderPausedMineralsTable, renderRemoteEconomyTiles } from "./remote-economy.js";
+import { renderRemoteEconomyTiles } from "./remote-economy.js";
 import { renderCorridorLog, renderRemoteLog, renderRemoteTable, renderRemoteTiles } from "./remote.js";
 import { renderProblems } from "./problems.js";
 import { renderRoomsTable } from "./rooms.js";
+import { renderTerritoryTiles } from "./territory.js";
 
 // Each overview section is a <details> (see index.html). A collapsed one is
 // display:none, and a Chart.js chart built inside a zero-sized container bakes
@@ -39,11 +41,13 @@ export const SECTIONS = [
     { id: "remote",     render: () => { renderRemoteTiles(); renderRemoteTable(); } },
     { id: "remote-economy", render: () => {
         const economy = remoteLedgerSummary(latest);
-        const raids = raidSummary(latest);
-        renderRemoteEconomyTiles(economy, raids);
+        renderRemoteEconomyTiles(economy);
         renderRemoteEconomyTable(economy);
-        renderPausedMineralsTable();
-        renderMineralOpsTable();
+    } },
+    { id: "minerals",   render: () => { renderPausedMineralsTable(); renderMineralOpsTable(); } },
+    { id: "territory",  render: () => {
+        const raids = raidSummary(latest);
+        renderTerritoryTiles(raids);
         renderRaidTable(raids);
     } },
     { id: "attacks",    render: renderAttackLog, history: true },

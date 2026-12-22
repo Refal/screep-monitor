@@ -30,6 +30,7 @@
 <link rel="modulepreload" href="sections/defense.js">
 <link rel="modulepreload" href="sections/deposit.js">
 <link rel="modulepreload" href="sections/index.js">
+<link rel="modulepreload" href="sections/minerals.js">
 <link rel="modulepreload" href="sections/overview.js">
 <link rel="modulepreload" href="sections/power.js">
 <link rel="modulepreload" href="sections/problems.js">
@@ -37,6 +38,7 @@
 <link rel="modulepreload" href="sections/remote.js">
 <link rel="modulepreload" href="sections/room-view.js">
 <link rel="modulepreload" href="sections/rooms.js">
+<link rel="modulepreload" href="sections/territory.js">
 <link rel="modulepreload" href="sections/threat-board.js">
 <link rel="modulepreload" href="state.js">
 <link rel="modulepreload" href="ui/cells-defense.js">
@@ -304,9 +306,13 @@
             <span>a route booked for less than a full window is still “measuring”: its net is not a verdict, and the tiles above leave it out</span>
             <span>out includes reserver, builder and defender spend on purpose — holding a harassed remote is part of its cost</span>
             <span>Net /t/c is net energy per creep-tick booked for that remote over the same window, Creeps the average headcount — a rough CPU proxy for choosing which remote to drop</span>
-            <span>boost costs are not counted; remote mineral spend is booked to the Mineral ops table below, not here</span>
+            <span>boost costs are not counted; remote mineral spend is booked to the Remote minerals section below, not here</span>
             <span>a newly colonised home shows spend before any income, because it has no haulers yet</span>
         </div>
+        </details>
+
+        <details class="section" data-section="minerals">
+            <summary>Remote minerals · paused minerals and mineral ops (latest snapshot)</summary>
         <h3 class="sub-head">Paused minerals</h3>
         <div class="table-wrap">
             <table id="paused-minerals-table">
@@ -327,7 +333,11 @@
         <div class="viz-legend">
             <span>one row per depletion cycle of a remote mineral, newest first; the last 2 finished of each home and remote are kept; spend is energy booked at spawn (the mineral crew, plus every creep of a mineral-only remote, defence included), income is base minerals delivered home, so a young op shows its cost before its yield</span>
         </div>
-        <h3 class="sub-head">Territory raids · raider spawn spend</h3>
+        </details>
+
+        <details class="section" data-section="territory">
+            <summary>Territory raids · raider spawn spend (latest snapshot)</summary>
+        <div class="tiles" id="territory-tiles"></div>
         <div class="table-wrap">
             <table id="raid-spend-table">
                 <thead></thead>
@@ -335,7 +345,7 @@
             </table>
         </div>
         <div class="viz-legend">
-            <span>protect rooms are also counted in Spend; territory and campaign rooms are in no other ledger</span>
+            <span>protect rooms are also counted in the Remote economy Spend; territory and campaign rooms are in no other ledger</span>
         </div>
         </details>
 
