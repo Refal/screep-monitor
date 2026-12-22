@@ -75,6 +75,6 @@ jobs:
       # Pinned deliberately — leave it pinned rather than letting npx pull
       # whatever's newest on each deploy. Bump intentionally when needed.
       - name: Deploy hosting + firestore rules/indexes
-        run: npx --yes firebase-tools@15.28.1 deploy --only hosting,firestore:rules,firestore:indexes --project screeps-52c72 --non-interactive
+        run: npx --yes firebase-tools@16.0.1 deploy --only hosting,firestore:rules,firestore:indexes --project screeps-52c72 --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/deploy-sa.json
