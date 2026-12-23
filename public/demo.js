@@ -594,6 +594,15 @@ function demoMp(tick) {
     ];
 }
 
+// Dropped remotes (dr): a CPU drop with a net, a CPU drop of a young ledger, a negative-net drop.
+function demoDr(tick) {
+    return [
+        { h: "E23S44", rm: "E22S44", t: tick - 21000, n: 0.42 },
+        { h: "E27S41", rm: "E28S41", t: tick - 9500 },
+        { h: "E21S49", rm: "E21S48", t: tick - 1200, n: -0.87, c: "net" },
+    ];
+}
+
 // Open deposit ops (dpo): E21S41 and E21S49 running. Always published and never degraded, like `pba`.
 function demoDpo(tick) {
     return [
@@ -750,7 +759,7 @@ export function synthDemo(rangeHours, maxPoints) {
             // is absent only in the pre-power stretch, where the bot had no
             // such field at all.
             ...(prePower ? {} : { pba: 1 }),
-            ...(prePower ? {} : { dpo: demoDpo(76680000 + i * 120), ops: demoOps(76680000 + i * 120), mp: demoMp(76680000 + i * 120) }),
+            ...(prePower ? {} : { dpo: demoDpo(76680000 + i * 120), ops: demoOps(76680000 + i * 120), mp: demoMp(76680000 + i * 120), dr: demoDr(76680000 + i * 120) }),
             bmax: {
                 UH: 3000, UH2O: 1000, XUH2O: 500,
                 KO: 3000, KHO2: 1000,

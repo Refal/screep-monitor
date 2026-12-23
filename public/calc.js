@@ -1652,6 +1652,19 @@ export function pausedMineralRows(latest, home) {
     return { rows, absent: rows.length ? null : "none" };
 }
 
+// Dropped remotes (`dr`): the remotes the bot stopped mining and has not restored.
+export function droppedRemoteRows(latest) {
+    if (!Array.isArray(latest?.dr)) return { rows: [], absent: "unknown" };
+    const rows = latest.dr
+        .filter(d => typeof d?.h === "string" && typeof d.rm === "string" && Number.isFinite(d.t))
+        .map(d => ({
+            home: d.h, rm: d.rm, reason: d.c === "net" ? "net" : "cpu", net: Number.isFinite(d.n) ? d.n : null,
+            t: d.t, ago: Number.isFinite(latest.tick) ? latest.tick - d.t : null,
+        }))
+        .sort((a, b) => b.t - a.t || cmpRoom(a.home, b.home) || cmpRoom(a.rm, b.rm));
+    return { rows, absent: rows.length ? null : "none" };
+}
+
 // ---------------------------------------------------------------------------
 // Power harvesting (ph / pba / pw + power squads in `ar`).
 // screeps2/src/manager/StatsManager.ts publishes it; docs/stats-history-ring.md

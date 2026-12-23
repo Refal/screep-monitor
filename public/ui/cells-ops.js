@@ -57,9 +57,10 @@ function chipList(pairs, title) {
     return chipsCell(chips);
 }
 
-function energyCell(row, withBoosts) {
+function energyCell(row, withBoosts, netOfHauled) {
     const td = textCell(compact(row.en));
-    td.title = `${fmtInt.format(row.en)} energy out: spawn bodies${withBoosts ? " plus lab boost energy" : ""}`;
+    const extra = withBoosts ? " plus lab boost energy" : netOfHauled ? " minus energy hauled home" : "";
+    td.title = `${fmtInt.format(row.en)} energy out: spawn bodies${extra}`;
     if (withBoosts && row.compounds.length) {
         const chips = chipList(row.compounds, "consumed boosting this op's creeps");
         td.append(" ", ...[...chips.childNodes]);
@@ -71,8 +72,8 @@ function gotCell(row, noun, none) {
     return row.got.length ? chipList(row.got, `${noun} handed over at home`) : naCell("none yet", none);
 }
 
-function yieldCell(row, unit) {
-    if (row.yieldPer1k == null) return naCell("—", "no energy booked for this op");
+function yieldCell(row, unit, netOfHauled) {
+    if (row.yieldPer1k == null) return naCell("—", netOfHauled ? "no net energy spent on this op" : "no energy booked for this op");
     const td = textCell(fmtRate.format(row.yieldPer1k));
     td.title = `${fmtInt.format(row.gotTotal)} ${unit} in ÷ ${fmtInt.format(row.en)} energy out × 1000`
         + (row.status === "active" ? " · op still open: spend is booked at spawn, income on delivery, so this rises as hauling goes on" : "");
@@ -80,7 +81,7 @@ function yieldCell(row, unit) {
 }
 
 // `inLabel`/`unit` word the income column, `targetHint`/`endHint` the target and end columns; power ops also carry boost chips on the energy cell.
-export function opColumns({ inLabel, unit, noun, none, withBoosts, targetHint, endHint }) {
+export function opColumns({ inLabel, unit, noun, none, withBoosts, netOfHauled, targetHint, endHint }) {
     return [
         { key: "home", label: "Home", primary: true, sort: r => r.home, cell: r => roomLinkCell(r.home) },
         { key: "room", label: "Target",
@@ -99,20 +100,21 @@ export function opColumns({ inLabel, unit, noun, none, withBoosts, targetHint, e
           hint: "start to end, or to the latest snapshot while the op is open",
           sort: r => r.duration, cell: durationCell },
         { key: "energy", label: "Energy out",
-          hint: withBoosts ? "energy spent on spawn bodies plus lab boost energy; chips show boost compounds consumed" : "energy spent on spawn bodies",
-          sort: r => r.en, cell: r => energyCell(r, withBoosts) },
+          hint: withBoosts ? "energy spent on spawn bodies plus lab boost energy; chips show boost compounds consumed"
+              : `energy spent on spawn bodies${netOfHauled ? " minus energy hauled home" : ""}`,
+          sort: r => r.en, cell: r => energyCell(r, withBoosts, netOfHauled) },
         { key: "in", label: inLabel,
           hint: `${noun} the op's haulers handed over at home`,
           sort: r => r.gotTotal, cell: r => gotCell(r, noun, none) },
         { key: "yield", label: "Yield",
           hint: `${unit} in per 1000 energy out`,
-          sort: r => r.yieldPer1k, cell: r => yieldCell(r, unit) },
+          sort: r => r.yieldPer1k, cell: r => yieldCell(r, unit, netOfHauled) },
     ];
 }
 
 export function mineralOpColumns() {
     return opColumns({
-        inLabel: "Minerals in", unit: "minerals", noun: "minerals (per type)", withBoosts: false,
+        inLabel: "Minerals in", unit: "minerals", noun: "minerals (per type)", withBoosts: false, netOfHauled: true,
         none: "no mineral delivered home yet",
         targetHint: "the remote room whose mineral is mined",
         endHint: "tick the op closed (no booked creep left, and the mineral regenerating or no longer mined)",

@@ -2,6 +2,7 @@
 import { fmtDuration, LEDGER_MATURE_TICKS, observedMsPerTick, remoteLedgerRows } from "../calc.js";
 import { $, fmtInt } from "../dom.js";
 import { history, latest } from "../state.js";
+import { ticksText } from "./format.js";
 import { roomLinkCell } from "./links.js";
 import { naCell, renderTable, textCell } from "./table.js";
 
@@ -93,6 +94,42 @@ export function renderRemoteEconomyTable({ rows, absent }) {
         : { text: "no remote income booked yet", why: "no remote hauler has delivered and no remote creep has spawned within the ledger window" };
     renderTable("remote-economy-table",
         [remoteColumn, homeColumn, ...routeColumns(observedMsPerTick(history))], rows, empty);
+}
+
+const DROP_REASONS = {
+    cpu: { label: "low CPU", why: "restored automatically once the bucket recovers, unless another home or player holds the room; remoteScaling() prints the block" },
+    net: { label: "negative net", why: "never restored automatically; declare it again with addRemote" },
+};
+
+function dropReasonCell(row) {
+    const reason = DROP_REASONS[row.reason];
+    const td = textCell(reason.label);
+    td.title = reason.why;
+    return td;
+}
+
+const droppedColumns = [
+    { ...homeColumn, hint: "the colony that stopped mining this remote" },
+    { ...remoteColumn, sort: r => r.rm, cell: r => roomLinkCell(r.rm) },
+    { key: "reason", label: "Reason",
+      hint: "low CPU = dropped to save CPU; negative net = it cost more energy than it delivered",
+      sort: r => r.reason, cell: dropReasonCell },
+    { key: "netAtDrop", label: "Net /t/c at drop",
+      hint: "net energy per creep-tick when the bot dropped it",
+      sort: r => r.net,
+      cell: r => r.net === null
+          ? naCell("young ledger", "the ledger did not yet cover a full window at the drop")
+          : textCell(fmtSignedRate(r.net), r.net < 0 ? "short" : undefined) },
+    { key: "dropped", label: "Dropped", hint: "time since the drop",
+      sort: r => r.ago,
+      cell: r => (r.ago === null ? naCell("—", "the snapshot carries no tick") : textCell(`${ticksText(r.ago)} ago`)) },
+];
+
+export function renderDroppedRemotesTable({ rows, absent }) {
+    const empty = absent === "unknown"
+        ? { text: "unknown", why: "this snapshot carries no dropped-remote list: the bot predates it, or it did not fit the payload" }
+        : { text: "no remote dropped", why: "every remote the bot dropped has been restored or declared again" };
+    renderTable("dropped-remotes-table", droppedColumns, rows, empty);
 }
 
 const raidColumns = [

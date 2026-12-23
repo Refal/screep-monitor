@@ -1,7 +1,7 @@
 // The lazily rendered overview sections registry.
-import { raidSummary, remoteLedgerSummary } from "../calc.js";
+import { droppedRemoteRows, raidSummary, remoteLedgerSummary } from "../calc.js";
 import { latest } from "../state.js";
-import { renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
+import { renderDroppedRemotesTable, renderRaidTable, renderRemoteEconomyTable } from "../ui/cells-economy.js";
 import { renderArmyTable, renderArmyTiles } from "./army.js";
 import { renderAttackLog } from "./attacks.js";
 import { renderBoostMatrix, renderLabsTable } from "./boosts.js";
@@ -43,6 +43,7 @@ export const SECTIONS = [
         const economy = remoteLedgerSummary(latest);
         renderRemoteEconomyTiles(economy);
         renderRemoteEconomyTable(economy);
+        renderDroppedRemotesTable(droppedRemoteRows(latest));
     } },
     { id: "minerals",   render: () => { renderPausedMineralsTable(); renderMineralOpsTable(); } },
     { id: "territory",  render: () => {

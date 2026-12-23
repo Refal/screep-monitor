@@ -309,6 +309,17 @@
             <span>boost costs are not counted; remote mineral spend is booked to the Remote minerals section below, not here</span>
             <span>a newly colonised home shows spend before any income, because it has no haulers yet</span>
         </div>
+        <h3 class="sub-head">Dropped remotes</h3>
+        <div class="table-wrap">
+            <table id="dropped-remotes-table">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div class="viz-legend">
+            <span>remotes whose energy mining the bot stopped and has not restored, newest drop first; a remote that also mines minerals keeps doing so</span>
+            <span>the bot logs 20 drops: past that the oldest negative-net one, or else the oldest, leaves this table while still dropped</span>
+        </div>
         </details>
 
         <details class="section" data-section="minerals">

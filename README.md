@@ -189,6 +189,14 @@ listed. `mp` rides the segment-90 head only, so the collector writes it to `meta
 to `snapshots`. `[]` means none is paused; a missing `mp` means the bot predates it, or it did not
 fit the segment, and the Paused minerals table reads "unknown" there.
 
+`dr` lists the remotes the bot dropped and has not restored, one row per home and remote: `h` home,
+`rm` remote, `t` the drop tick, `n` the net energy per creep-tick at the drop (absent for a young
+ledger) and `c: "net"` for a negative-net drop (absent for a low-CPU drop). A row means this home's
+energy mining of the remote is stopped. The bot logs 20 drops, so past that an older one leaves the
+list while still dropped. `dr` rides the segment-90 head only, like `mp`. `[]` means none is dropped;
+a missing `dr` means the bot predates it, or it did not fit the segment, and the Dropped remotes
+table reads "unknown" there.
+
 `sc` / `scm` are per-room too and likewise need no collector change: `sc` is the room's
 resolved storage class (`vault` holds the war chest, `outpost` keeps only what its own
 defense consumes) and `scm` (`pin` / `config`) is present only when a manual override decided

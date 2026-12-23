@@ -20,7 +20,7 @@ import {
     powerGateState, powerFleetRows, haulerSummary, powerStockPoint, powerStockSeries,
     campaigns, campaignTargets, campaignTrend, campaignLanes, campaignPauseInfo, campaignOutcomeText, campaignSafeModeText, campaignRing, campaignController, campaignSpend, campaignNow,
     laneDecisionText, laneMeasuredText, laneTargetText, campaignNukeDecision, campaignNodeCut, nodeCutRoomText,
-    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, pausedMineralRows, raidLedgerRows, raidSummary,
+    remoteLedgerRows, remoteLedgerSummary, LEDGER_MATURE_TICKS, opRows, pausedMineralRows, droppedRemoteRows, raidLedgerRows, raidSummary,
   newProblemCount, postmortemLine,
 } from "../public/calc.js";
 import { degradeLatest, demoProblems } from "../public/demo.js";
@@ -2309,9 +2309,11 @@ describe("opRows", () => {
         assert.equal(opRows({ ops: [op({ e: 3000 })] }, "power")[0].agoTicks, null);
     });
 
-    test("no energy booked yields no ratio", () => {
-        assert.equal(opRows(snap([op({ en: 0 })]), "power")[0].yieldPer1k, null);
-    });
+    for (const en of [0, -500]) {
+        test(`net energy out of ${en} yields no ratio`, () => {
+            assert.equal(opRows(snap([op({ en })]), "power")[0].yieldPer1k, null);
+        });
+    }
 
     test("a mineral op reads its totals, yield and status like the other kinds", () => {
         const mineral = (extra = {}) => op({ k: "mineral", rm: "W2N5", en: 2000, g: { H: 300, O: 100 }, ...extra });
@@ -2615,6 +2617,55 @@ describe("player campaigns (pc)", () => {
             assert.deepEqual(campaignNow(c), { text, tone });
         });
     }
+});
+
+describe("droppedRemoteRows", () => {
+    const TICK = 5000;
+    const drop = (extra = {}) => ({ h: "W1N1", rm: "W2N5", t: TICK - 700, n: 0.42, ...extra });
+    const snap = dr => ({ tick: TICK, dr });
+
+    test("a row carries home, remote, reason, net and the ticks since the drop", () => {
+        assert.deepEqual(droppedRemoteRows(snap([drop()])), {
+            rows: [{ home: "W1N1", rm: "W2N5", reason: "cpu", net: 0.42, t: TICK - 700, ago: 700 }],
+            absent: null,
+        });
+    });
+
+    test("rows are sorted newest drop first", () => {
+        const { rows } = droppedRemoteRows(snap([drop({ rm: "W3N5", t: TICK - 900 }), drop({ rm: "W4N5", t: TICK - 100 })]));
+        assert.deepEqual(rows.map(r => r.rm), ["W4N5", "W3N5"]);
+    });
+
+    for (const [name, extra, reason] of [["c net", { c: "net" }, "net"], ["no c", {}, "cpu"]]) {
+        test(`a row with ${name} has reason ${reason}`, () => {
+            assert.equal(droppedRemoteRows(snap([drop(extra)])).rows[0].reason, reason);
+        });
+    }
+
+    for (const [name, n, net] of [["no n", undefined, null], ["n 0", 0, 0]]) {
+        test(`a row with ${name} has net ${net}`, () => {
+            assert.equal(droppedRemoteRows(snap([drop({ n })])).rows[0].net, net);
+        });
+    }
+
+    test("an empty dr reads none", () => {
+        assert.deepEqual(droppedRemoteRows(snap([])), { rows: [], absent: "none" });
+    });
+
+    for (const [name, latest] of [["no latest", null], ["no dr", { tick: TICK }], ["a non-array dr", { tick: TICK, dr: "bad" }]]) {
+        test(`${name} reads unknown`, () => {
+            assert.deepEqual(droppedRemoteRows(latest), { rows: [], absent: "unknown" });
+        });
+    }
+
+    test("malformed rows are skipped", () => {
+        const { rows } = droppedRemoteRows(snap([drop({ h: 3 }), drop({ rm: undefined }), drop({ t: "x" }), null, drop()]));
+        assert.equal(rows.length, 1);
+    });
+
+    test("a row with no current tick has no age", () => {
+        assert.equal(droppedRemoteRows({ dr: [drop()] }).rows[0].ago, null);
+    });
 });
 
 describe("problem log helpers", () => {

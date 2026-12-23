@@ -306,6 +306,15 @@ describe("buildSnapshotDoc", () => {
         assert.equal("mp" in buildLatestDoc(newest, {}, {}), false);
     });
 
+    test("dropped remotes: dr never lands on a snapshot doc, only on meta/latest", () => {
+        const dr = [{ h: "W1N1", rm: "W2N5", t: 500, n: -0.5, c: "net" }];
+        assert.equal("dr" in buildSnapshotDoc({ ...entry(100), tsMs: 0, dr }), false);
+        const newest = buildSnapshotDoc({ ...entry(100), tsMs: 0 });
+        assert.deepEqual(buildLatestDoc(newest, {}, { dr }).dr, dr);
+        assert.deepEqual(buildLatestDoc(newest, {}, { dr: [] }).dr, []);
+        assert.equal("dr" in buildLatestDoc(newest, {}, {}), false);
+    });
+
     test("op log: the merged head payload keeps ops", () => {
         const ops = [{ k: "deposit", h: "W1N1", rm: "W0N3", s: 1, en: 2, g: {} }];
         assert.deepEqual(mergeBuckets({ t: 1, ops }, [[]]).ops, ops);
