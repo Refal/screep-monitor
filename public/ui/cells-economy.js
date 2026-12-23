@@ -109,8 +109,8 @@ function dropReasonCell(row) {
 }
 
 const droppedColumns = [
-    { ...homeColumn, hint: "the colony that stopped mining this remote" },
-    { ...remoteColumn, sort: r => r.rm, cell: r => roomLinkCell(r.rm) },
+    { ...homeColumn, primary: true, hint: "the colony that stopped mining this remote" },
+    { ...remoteColumn, primary: false, sort: r => r.rm, cell: r => roomLinkCell(r.rm) },
     { key: "reason", label: "Reason",
       hint: "low CPU = dropped to save CPU; negative net = it cost more energy than it delivered",
       sort: r => r.reason, cell: dropReasonCell },
